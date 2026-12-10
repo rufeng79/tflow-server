@@ -23,7 +23,7 @@ A commercial license typically grants you the right to:
 - Receive commercial support (optional, depends on your agreement)
 
 To inquire about commercial licensing, pricing and terms, contact:
-> [ 593051107@qq.com ]
+> [ rufeng79@126.com ]
 
 ## Important Notes
 - All contributions to this project are subject to our Contributor License Agreement (CLA), so that we may offer this dual licensing model.

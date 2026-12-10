@@ -12,7 +12,7 @@ By submitting a Pull Request, you acknowledge and agree to the terms of the Cont
 If you do not accept the CLA, please do not submit code, documentation or other contributions.
 
 ## Contribution Workflow
-1. Fork this repository and create a feature branch from the `main` branch.
+1. Fork this repository and create a feature branch from the `master` branch.
 2. Develop locally and test your changes.
 3. Keep your changes focused and write a clear PR description explaining the problem and your solution.
 4. Submit the Pull Request.
