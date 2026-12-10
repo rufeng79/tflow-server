@@ -119,7 +119,7 @@ public class OAuth2AuthorizationServerWebSecurityConfiguration {
         });
 
         http.exceptionHandling((exceptions) -> exceptions
-                .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/user/login"))
+                .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/auth-server/user/login"))
                 .accessDeniedHandler(new MfaAccessDeniedHandler()))
         ;
 
