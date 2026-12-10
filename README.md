@@ -134,7 +134,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md)
 - gitee : https://gitee.com/rufeng79/tflow-ui
 - github : https://github.com/rufeng79/tflow-ui
 
-## 视频介绍
+## Videos
 
 - bilibili : https://www.bilibili.com/video/BV1zKCLziErZ
 - douyin : https://www.douyin.com/user/self?modal_id=7717544697010474281
