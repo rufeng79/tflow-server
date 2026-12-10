@@ -3,6 +3,7 @@ package com.tflow.app.sys.server.controller;
 import com.tflow.app.sys.server.dto.SysmTenantCreateRequest;
 import com.tflow.app.sys.server.dto.SysmTenantUpdateRequest;
 import com.tflow.app.sys.server.response.SysmImportResult;
+import com.tflow.app.sys.server.response.SysmTenantCreateResponse;
 import com.tflow.app.sys.server.response.SysmTenantResponse;
 import com.tflow.app.sys.server.service.SysmTenantService;
 import com.tflow.app.sys.server.support.ExcelSupport;
@@ -75,7 +76,7 @@ public class SysmTenantController {
      */
     @PostMapping("/tenant")
     @PreAuthorize("hasAuthority('tenant:api:create')")
-    public Result<SysmTenantResponse> createTenant(@RequestBody SysmTenantCreateRequest request) {
+    public Result<SysmTenantCreateResponse> createTenant(@RequestBody SysmTenantCreateRequest request) {
         return Result.ok(tenantService.createTenant(request));
     }
 

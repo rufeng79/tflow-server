@@ -3,6 +3,7 @@ package com.tflow.app.sys.server.controller;
 import com.tflow.app.sys.server.dto.SysmUserCreateRequest;
 import com.tflow.app.sys.server.dto.SysmUserUpdateRequest;
 import com.tflow.app.sys.server.response.SysmImportResult;
+import com.tflow.app.sys.server.response.SysmUserCreateResponse;
 import com.tflow.app.sys.server.response.SysmUserPasswordResponse;
 import com.tflow.app.sys.server.response.SysmUserResponse;
 import com.tflow.app.sys.server.response.SysmUserSimpleResponse;
@@ -87,7 +88,7 @@ public class SysmUserController {
      */
     @PostMapping("/user")
     @PreAuthorize("hasAuthority('user:api:create')")
-    public Result<SysmUserResponse> createUser(@RequestBody SysmUserCreateRequest request) {
+    public Result<SysmUserCreateResponse> createUser(@RequestBody SysmUserCreateRequest request) {
         return Result.ok(userService.createUser(request));
     }
 
@@ -112,8 +113,8 @@ public class SysmUserController {
     /**
      * PUT /api/sys-server/user/{id}/password —— 重置密码
      *
-     * <p>服务端生成 16 位随机密码并落库哈希，明文邮件发给用户本人；
-     * 响应只回传用户标识，不回传明文密码。
+     * <p>服务端生成 16 位随机密码并落库哈希，明文邮件发给用户本人，
+     * 同时把新密码放进响应，供前端一次性展示。
      */
     @PutMapping("/user/{id}/password")
     @PreAuthorize("hasAuthority('user:api:update')")

@@ -46,7 +46,9 @@ import com.tflow.app.sys.server.mapper.SysmUserExtraRoleMapper;
 import com.tflow.app.sys.server.mapper.SysmUserMapper;
 import com.tflow.app.sys.server.mapper.SysmUserPostMapper;
 import com.tflow.app.sys.server.response.SysmImportResult;
+import com.tflow.app.sys.server.response.SysmTenantCreateResponse;
 import com.tflow.app.sys.server.response.SysmTenantResponse;
+import com.tflow.app.sys.server.response.SysmUserCreateResponse;
 import com.tflow.app.sys.server.service.SysmDeptService;
 import com.tflow.app.sys.server.service.SysmPositionService;
 import com.tflow.app.sys.server.service.SysmPostRoleService;
@@ -257,7 +259,7 @@ public class SysmTenantServiceImpl extends ServiceImpl<SysmTenantMapper, SysmTen
 
     @Override
     @Transactional
-    public SysmTenantResponse createTenant(SysmTenantCreateRequest request) {
+    public SysmTenantCreateResponse createTenant(SysmTenantCreateRequest request) {
         requirePlatformTenant();
         SystemErrors.requireText(request.getTenantName(), "TENANT-400", "system.tenant.name.coderequired");
         SystemErrors.requireText(request.getTenantCode(), "TENANT-400", "system.tenant.name.coderequired");
@@ -292,12 +294,17 @@ public class SysmTenantServiceImpl extends ServiceImpl<SysmTenantMapper, SysmTen
         tenant.setRemark(request.getRemark());
         stampCreate(tenant);
         baseMapper.insert(tenant);
-        bootstrapTenant(tenant);
+        String adminPassword = bootstrapTenant(tenant);
         // 商户域名（子域名 = 商户编码）要能完成 OAuth2 登录回调，得先在 client 上登记
         appendTenantRedirectUri(tenant.getTenantCode());
         // 新建时直接是禁用 / 注销的（少见，但接口允许），一开通就该被拦住
         syncTenantStatus(tenant.getId(), status);
-        return toResponse(tenant);
+
+        SysmTenantCreateResponse response = new SysmTenantCreateResponse();
+        BeanUtils.copyProperties(toResponse(tenant), response);
+        response.setAdminUsername(ADMIN_USERNAME);
+        response.setAdminPassword(adminPassword);
+        return response;
     }
 
     /**
@@ -318,7 +325,7 @@ public class SysmTenantServiceImpl extends ServiceImpl<SysmTenantMapper, SysmTen
      *
      * <p><b>权限要先查再切：</b>平台的公共权限树属于平台租户，切到新租户后就查不到了。
      */
-    private void bootstrapTenant(SysmTenant tenant) {
+    private String bootstrapTenant(SysmTenant tenant) {
         Long platformTenantId = TenantSupport.PLATFORM_TENANT_ID;
         List<Long> permIds = listSharedPermissionIds(platformTenantId);
         if (permIds.isEmpty()) {
@@ -331,6 +338,7 @@ public class SysmTenantServiceImpl extends ServiceImpl<SysmTenantMapper, SysmTen
         List<SysmDictType> platformDictTypes = dictTypeMapper.selectList(null);
         List<SysmDictItem> platformDictItems = dictItemMapper.selectList(null);
 
+        String adminPassword = null;
         try {
             // ── 从这里开始，操作都算发生在这个新商户名下
             TenantContextHolder.setTenantId(tenant.getId());
@@ -394,7 +402,9 @@ public class SysmTenantServiceImpl extends ServiceImpl<SysmTenantMapper, SysmTen
             // 商户邮箱就是管理员的邮箱 —— 初始密码通过它下发
             userRequest.setEmail(tenant.getEmail());
             userRequest.setStatus(1);
-            Long userId = userService.createUser(userRequest).getId();
+            SysmUserCreateResponse admin = userService.createUser(userRequest);
+            Long userId = admin.getId();
+            adminPassword = admin.getPassword();
 
             SysmUserPostCreateRequest userPostRequest = new SysmUserPostCreateRequest();
             userPostRequest.setUserId(userId);
@@ -413,6 +423,7 @@ public class SysmTenantServiceImpl extends ServiceImpl<SysmTenantMapper, SysmTen
             // 上下文必须还原 —— 线程池会复用线程，串了就是别的租户看到别的数据
             TenantContextHolder.setTenantId(platformTenantId);
         }
+        return adminPassword;
     }
 
     /**

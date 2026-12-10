@@ -10,6 +10,7 @@ import com.tflow.app.sys.server.dto.SysmUserCreateRequest;
 import com.tflow.app.sys.server.dto.SysmUserUpdateRequest;
 import com.tflow.app.sys.server.entity.SysmUser;
 import com.tflow.app.sys.server.response.SysmImportResult;
+import com.tflow.app.sys.server.response.SysmUserCreateResponse;
 import com.tflow.app.sys.server.response.SysmUserPasswordResponse;
 import com.tflow.app.sys.server.response.SysmUserResponse;
 import com.tflow.app.sys.server.response.SysmUserSimpleResponse;
@@ -40,7 +41,10 @@ public interface SysmUserService {
 
     SysmUserResponse getUser(Long id);
 
-    SysmUserResponse createUser(SysmUserCreateRequest request);
+    /**
+     * 创建用户，响应里一次性带回服务端生成的初始密码明文。
+     */
+    SysmUserCreateResponse createUser(SysmUserCreateRequest request);
 
     SysmUserResponse updateUser(Long id, SysmUserUpdateRequest request);
 
@@ -49,8 +53,8 @@ public interface SysmUserService {
     /**
      * 重置用户密码 —— docs/API.md §16.3.7。
      *
-     * <p>服务端生成 16 位随机密码，落库哈希后把明文邮件发给用户本人，
-     * 响应里只回传用户标识，不回传明文密码。
+     * <p>服务端生成 16 位随机密码，落库哈希后明文邮件发给用户本人，
+     * 同时把新密码放进响应，供前端一次性展示。
      *
      * @throws com.tflow.web.exception.BizException 用户不存在（USER-404）/ 没有邮箱（USER-400）
      */

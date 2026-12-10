@@ -5,6 +5,7 @@ import com.tflow.app.sys.server.dto.SysmTenantCreateRequest;
 import com.tflow.app.sys.server.dto.SysmTenantUpdateRequest;
 import com.tflow.app.sys.server.entity.SysmTenant;
 import com.tflow.app.sys.server.response.SysmImportResult;
+import com.tflow.app.sys.server.response.SysmTenantCreateResponse;
 import com.tflow.app.sys.server.response.SysmTenantResponse;
 import com.tflow.function.common.struct.PageResponse;
 import org.springframework.web.multipart.MultipartFile;
@@ -41,9 +42,9 @@ public interface SysmTenantService extends IService<SysmTenant> {
     List<SysmTenantResponse> listAllTenants();
 
     /**
-     * 创建商户
+     * 创建商户，响应里一次性带回自动创建的管理员账号与初始密码。
      */
-    SysmTenantResponse createTenant(SysmTenantCreateRequest request);
+    SysmTenantCreateResponse createTenant(SysmTenantCreateRequest request);
 
     /**
      * 更新商户（只更新传了的字段）

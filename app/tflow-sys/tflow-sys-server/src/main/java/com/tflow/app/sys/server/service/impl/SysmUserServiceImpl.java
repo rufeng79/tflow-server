@@ -29,6 +29,7 @@ import com.tflow.app.sys.server.mapper.SysmUserExtraRoleMapper;
 import com.tflow.app.sys.server.mapper.SysmUserMapper;
 import com.tflow.app.sys.server.mapper.SysmUserPostMapper;
 import com.tflow.app.sys.server.response.SysmImportResult;
+import com.tflow.app.sys.server.response.SysmUserCreateResponse;
 import com.tflow.app.sys.server.response.SysmUserPasswordResponse;
 import com.tflow.app.sys.server.response.SysmUserResponse;
 import com.tflow.app.sys.server.response.SysmUserSimpleResponse;
@@ -214,7 +215,7 @@ public class SysmUserServiceImpl extends ServiceImpl<SysmUserMapper, SysmUser> i
 
     @Override
     @Transactional
-    public SysmUserResponse createUser(SysmUserCreateRequest request) {
+    public SysmUserCreateResponse createUser(SysmUserCreateRequest request) {
         SystemErrors.requireText(request.getUsername(), "USER-400", "system.user.name.required");
         SystemErrors.requireText(request.getDisplayName(), "USER-400", "system.user.name.required");
         // 邮箱必填：初始密码要通过邮件下发给用户
@@ -245,7 +246,10 @@ public class SysmUserServiceImpl extends ServiceImpl<SysmUserMapper, SysmUser> i
         redundantRefresher.refreshUser(user.getId());
         // 发信失败会抛异常，事务回滚，用户不会被建出来
         sendPasswordMail(user.getEmail(), user.getUsername(), rawPassword);
-        return toResponse(user);
+        SysmUserCreateResponse response = new SysmUserCreateResponse();
+        BeanUtils.copyProperties(toResponse(user), response);
+        response.setPassword(rawPassword);
+        return response;
     }
 
     @Override
@@ -334,11 +338,12 @@ public class SysmUserServiceImpl extends ServiceImpl<SysmUserMapper, SysmUser> i
         SysmUserPasswordResponse response = new SysmUserPasswordResponse();
         response.setId(user.getId());
         response.setUsername(user.getUsername());
+        response.setPassword(rawPassword);
         return response;
     }
 
     /**
-     * 把登录密码邮件发给用户本人 —— 密码明文只走邮件，不出现在接口响应里。
+     * 把登录密码邮件发给用户本人 —— 密码同时随创建 / 重置响应一次性返回给操作人。
      */
     private void sendPasswordMail(String to, String username, String rawPassword) {
         Locale locale = LocaleZoneContext.getLocale();
