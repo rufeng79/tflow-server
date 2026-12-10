@@ -2,6 +2,7 @@
 
 - gitee : https://gitee.com/rufeng79/tflow-server
 - github : https://github.com/rufeng79/tflow-server
+- preview site : https://preview.dev.myservice.xin
 
 [中文文档](README.zh.md)
 
