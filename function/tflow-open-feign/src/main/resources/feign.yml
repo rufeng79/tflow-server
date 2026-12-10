@@ -1,0 +1,8 @@
+spring:
+  cloud:
+    openfeign:
+      oauth2:
+        enabled: true
+        clientRegistrationId: ${spring.application.name}
+#      micrometer:
+#        enabled: true

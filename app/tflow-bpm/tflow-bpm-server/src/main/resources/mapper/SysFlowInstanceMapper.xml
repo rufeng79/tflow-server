@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tflow.app.bpm.server.mapper.sharding.SysFlowInstanceMapper">
+
+    <!--
+        流程查询列表（docs/API.md §13.9）
+
+        条件全部来自 InstanceListQuery，SQL 只做「有值就加一个谓词」，
+        状态的语义翻译（running / cancelled / completed / rejected → status + result）
+        在 RuntimeServiceImpl#listInstances 里，避免状态码在 Java 和 SQL 两处各维护一份。
+
+        两处索引相关的约定：
+          1. 排序列是 start_time，配合 (tenant_id, status, start_time) / (tenant_id, start_time) 索引
+          2. 「当前处理人」用 EXISTS 让数据库自己关联 bpm_ru_task，不把命中的实例 id 捞回内存再拼 IN
+
+        归档之后：流程一结束就复制进 bpm_his_flow_instance，所以「查进行中」走热表、
+        「查其它状态」走历史表；两条 SQL 共用下面这段谓词，只有 FROM 的表不同
+        （冷表由 CREATE TABLE ... LIKE 建，列与热表一致）。
+    -->
+
+    <sql id="instancePredicates">
+        <where>
+            <if test="q.flowDefinitionId != null">
+                AND i.flow_definition_id = #{q.flowDefinitionId}
+            </if>
+            <if test="q.instanceKeyword != null and q.instanceKeyword != ''">
+                AND i.flowable_instance_id LIKE CONCAT('%', #{q.instanceKeyword}, '%')
+            </if>
+            <if test="q.startByName != null and q.startByName != ''">
+                AND i.start_by_name LIKE CONCAT('%', #{q.startByName}, '%')
+            </if>
+            <!--
+                状态多选：四个开关 OR 起来（「进行中」与其它互斥，由 Service 校验）。
+                1 = 0 打底，这样「开关一个都没亮」时查询直接返回空，而不是悄悄变成查全部。
+                状态码 1 / 2 / 3 = SysFlowInstance.STATUS_RUNNING / FINISHED / CANCELLED。
+            -->
+            <if test="q.statusFiltered">
+                AND (
+                1 = 0
+                <if test="q.includeRunning">
+                    OR i.status = 1
+                </if>
+                <!-- 已完成：结束且 result 为空 / pass（reject、cancel 都不算） -->
+                <if test="q.includeCompleted">
+                    OR (i.status = 2 AND (i.result IS NULL OR i.result NOT IN ('reject', 'cancel')))
+                </if>
+                <if test="q.includeRejected">
+                    OR (i.status = 2 AND i.result = 'reject')
+                </if>
+                <if test="q.includeCancelled">
+                    OR i.status = 3
+                </if>
+                )
+            </if>
+            <if test="q.startTimeFrom != null">
+                AND i.start_time &gt;= #{q.startTimeFrom}
+            </if>
+            <if test="q.startTimeTo != null">
+                AND i.start_time &lt;= #{q.startTimeTo}
+            </if>
+            <!-- 结束时间：查已结束的流程时必传（进行中没有 end_time，Service 会直接忽略） -->
+            <if test="q.endTimeFrom != null">
+                AND i.end_time &gt;= #{q.endTimeFrom}
+            </if>
+            <if test="q.endTimeTo != null">
+                AND i.end_time &lt;= #{q.endTimeTo}
+            </if>
+            <!--
+                当前处理人：只匹配运行中的任务（待认领 0 / 处理中 1）。
+                子查询里的 tenant_id 必须自己带上 —— 租户拦截器只给主表补条件，
+                不递归进 WHERE 里的子查询；这里直接和主表的 tenant_id 对齐，
+                既不多查别的租户，也能用上 (tenant_id, flow_proc_inst_id, task_status) 索引。
+            -->
+            <if test="q.assigneeName != null and q.assigneeName != ''">
+                AND EXISTS (
+                    SELECT 1 FROM bpm_ru_task bt
+                    WHERE bt.tenant_id = i.tenant_id
+                      AND bt.flow_proc_inst_id = i.flowable_instance_id
+                      AND bt.task_status IN
+                      <foreach collection="q.activeTaskStatuses" item="taskStatus"
+                               open="(" separator="," close=")">
+                          #{taskStatus}
+                      </foreach>
+                      AND bt.assignee LIKE CONCAT('%', #{q.assigneeName}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPermittedPage" resultType="com.tflow.app.bpm.server.entity.SysFlowInstance">
+        SELECT i.*
+        FROM bpm_ru_flow_instance i
+        <include refid="instancePredicates"/>
+        ORDER BY i.start_time DESC
+    </select>
+
+    <!-- 历史表：归档走的实例。列与热表一致，只是多一列 archived_at（不映射，忽略） -->
+    <select id="selectPermittedPageHis" resultType="com.tflow.app.bpm.server.entity.SysFlowInstance">
+        SELECT i.*
+        FROM bpm_his_flow_instance i
+        <include refid="instancePredicates"/>
+        ORDER BY i.start_time DESC
+    </select>
+
+</mapper>

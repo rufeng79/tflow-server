@@ -1,0 +1,2 @@
+com.tflow.app.bpm.server.support.sharding.TenantModShardingAlgorithm
+com.tflow.app.bpm.server.support.sharding.QuarterShardingAlgorithm

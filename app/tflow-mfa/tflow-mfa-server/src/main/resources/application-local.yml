@@ -1,0 +1,56 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/mfa_server?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&allowMultiQueries=true&preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: "root"
+    password: "root"
+  # redis连接
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: ""
+      database: 0
+
+oauth2:
+  tenant:
+    code: admin
+  client:
+    domain: "*.local.myservice.xin"
+    secret: C%iJ9xSNUj6Nf1hD
+  server:
+    host: auth-server
+    # 完整 URI（带 scheme），issuer / authorize token URI / redirect URI 拼接用
+    uri: https://auth.local.myservice.xin
+  # cookie 共享域（资源服务器清 cookie 时使用）
+  cookie:
+    domain: myservice.xin
+
+# MFA 模块专用配置
+mfa:
+  # mock 模式开关：true 时 enroll / unbind send-code 在响应中直接返回 devCode。
+  # verify / unbind 校验阶段：仅 EMAIL/PHONE 类型接受任意 6 位数字；
+  # TOTP 类型始终走真实 RFC 6238 校验 + sign_count 反重放 CAS，
+  # 不受 mock 开关影响。生产环境应设为 false。
+  mock:
+    enabled: false
+  totp:
+    # AES-GCM KEK（Base64 编码的 32 字节密钥），TODO 重新生成 openssl rand -base64 32
+    kek: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    # otpauth:// issuer（账户名前缀，与 issuer 一起进入 URI）
+    issuer: tflow-auth
+    # RP ID for WebAuthn
+    rp-id: tflow.com
+  enroll:
+    # enroll 发出的验证码 TTL（秒），覆盖发送后未在 TTL 内 confirm 则过期
+    code-ttl-seconds: 300
+    # confirm 时错误尝试上限，达到后因子进入 FAILED 状态
+    max-attempts: 5
+  audit:
+    # 用户自助审计（§5.1）与管理员审计（§6.1）分页默认值 / 上限
+    page-size-default: 20
+    page-size-max-user: 100
+    page-size-max-admin: 200
+  template:
+    # 新建模板时 priority 的默认值（数字越小优先级越高）
+    priority-default: 100

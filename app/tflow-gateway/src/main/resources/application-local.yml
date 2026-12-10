@@ -1,0 +1,34 @@
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          x-forwarded:
+            host-enabled: true
+          routes:
+            - id: auth-server
+              uri: lb://auth-server
+              predicates:
+                - Path=/api/auth-server/**,/external/auth-server/**
+              filters:
+                - name: DomainTenant
+            - id: sys-server
+              uri: lb://sys-server
+              predicates:
+                - Path=/api/sys-server/**,/external/sys-server/**
+              filters:
+                - name: DomainTenant
+            - id: bpm-server
+              uri: lb://bpm-server
+              predicates:
+                - Path=/api/bpm-server/**
+            - id: mfa-server
+              uri: lb://mfa-server
+              predicates:
+                - Path=/api/mfa-server/**
+            - id: internal-app-server
+              uri: lb://internal-app-server
+              predicates:
+                - Path=/api/internal-app-server/**
+              filters:
+                - name: DomainTenant

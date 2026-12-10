@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tflow.app.bpm.server.mapper.normal.SysFileMapper">
+
+    <!-- 跨租户捞超时未绑定的临时附件：定时线程没有租户上下文，忽略租户由方法上的 @InterceptorIgnore 控制 -->
+    <select id="selectExpiredTemporary" resultType="com.tflow.app.bpm.server.entity.SysFile">
+        SELECT *
+        FROM bpm_file
+        WHERE status = 0
+          AND create_time &lt; #{before}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!-- 跨租户按 id 批量删除（清理用；对象体由调用方删除） -->
+    <delete id="deleteByIdsIgnoreTenant">
+        DELETE FROM bpm_file
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+</mapper>

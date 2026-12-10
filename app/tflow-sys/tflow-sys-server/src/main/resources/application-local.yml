@@ -1,0 +1,39 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/sys_server?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&allowMultiQueries=true&preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: "root"
+    password: "root"
+  # redis连接
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: ""
+      database: 0
+
+oauth2:
+  tenant:
+    code: admin
+  client:
+    domain: "*.local.myservice.xin"
+    secret: C%iJ9xSNUj6Nf1hD
+  server:
+    host: auth-server
+    # 完整 URI（带 scheme），issuer / authorize token URI / redirect URI 拼接用
+    uri: https://auth.local.myservice.xin
+    # 当需要使用子域名做统一登录的时候才使用，sys-server 是多租户的，租户之间的 Session 独立，这里不能配 domain
+#  cookie:
+#    domain: myservice.xin
+
+email:
+  aliyun:
+    accessKey:
+    accessSecret:
+
+decorator:
+  datasource:
+    p6spy:
+      enableLogging: true
+      # 日志格式
+      log-format: "\ntime:%(executionTime) || sql:%(sql)\n"

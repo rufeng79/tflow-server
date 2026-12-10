@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tflow.app.bpm.server.mapper.sharding.BpmArchiveShardingMapper">
+
+    <!--
+        归档分两个阶段，时间窗不同：
+
+        1) 归档（只复制，不删）：end_time 落在 [start, end) 且已结束（完成 2 / 撤销 3）的实例，
+           连同名下的任务 / 候选池 / 轨迹 / 流转日志，整段写进 bpm_his_*。
+        2) 清理（只删，不复制）：[start - 保留天数, end - 保留天数) 这段里
+           历史表已有 id 的数据，从热表删掉。
+
+        两张表的分片规则不同（bpm_ru_* 按 tenant_id 取模三张、bpm_his_* 按完成时间分季度），
+        所以复制不能写成 INSERT ... SELECT —— 跨分片规则的改写 ShardingSphere 做不了。
+        改成「查成对象 → 补 instance_complete_time → 按行批量写」，路由跟着每行的分片键走；
+        写历史表时显式列出字段，不再依赖 SELECT t.* 的列顺序。
+
+        子表都按 flow_proc_inst_id（Flowable 实例 id 字符串）关联，不是 bpm_ru_flow_instance.id。
+        候选池只认 biz_task_id，所以删的时候多绕一次 bpm_ru_task。
+    -->
+
+    <!-- ==================== 1. 归档：取数据 ==================== -->
+
+    <!--
+        NOT EXISTS 让这个查询自带幂等：已经进过历史表的行不再被选中。
+        否则失败重跑同一窗口时会反复取到同一批，永远判不出「搬完了」。
+
+        子查询里那个 end_time 区间不是多余的：历史表按季度分片，带上它才能只扫
+        窗口覆盖到的一两张季度表；不带的话每批都要广播到 2024~2035 的全部 48 张。
+        语义上也不影响 —— 同一个实例两边 end_time 一致，本来就在窗口内。
+    -->
+    <select id="selectInstanceIdsInWindow" resultType="java.lang.Long">
+        SELECT i.id
+        FROM bpm_ru_flow_instance i
+        WHERE i.status IN (2, 3)
+          AND i.end_time IS NOT NULL
+          AND i.end_time &gt;= #{start}
+          AND i.end_time &lt; #{end}
+          AND NOT EXISTS (
+              SELECT 1 FROM bpm_his_flow_instance h
+              WHERE h.id = i.id
+                AND h.end_time &gt;= #{start}
+                AND h.end_time &lt; #{end}
+          )
+        ORDER BY i.end_time, i.id
+        LIMIT #{limit}
+    </select>
+
+    <!-- 条件必须与 selectInstanceIdsInWindow 完全一致，否则「需要备份的总数」会偏 -->
+    <select id="countInstancesInWindow" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM bpm_ru_flow_instance i
+        WHERE i.status IN (2, 3)
+          AND i.end_time IS NOT NULL
+          AND i.end_time &gt;= #{start}
+          AND i.end_time &lt; #{end}
+          AND NOT EXISTS (
+              SELECT 1 FROM bpm_his_flow_instance h
+              WHERE h.id = i.id
+                AND h.end_time &gt;= #{start}
+                AND h.end_time &lt; #{end}
+          )
+    </select>
+
+    <select id="selectProcInstIds" resultType="java.lang.String">
+        SELECT flowable_instance_id
+        FROM bpm_ru_flow_instance
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- 流程结束事件里只有 Flowable 的实例 id（UUID），先换回业务主键 -->
+    <select id="selectInstanceIdByFlowableId" resultType="java.lang.Long">
+        SELECT id
+        FROM bpm_ru_flow_instance
+        WHERE flowable_instance_id = #{flowableInstanceId}
+        LIMIT 1
+    </select>
+
+    <!--
+        只有「真的结束了」才允许复制：历史表靠主键去重，
+        把「进行中」的版本复制进去，后面真正的结束态就再也盖不上了。
+    -->
+    <select id="selectFinishedInstanceId" resultType="java.lang.Long">
+        SELECT id
+        FROM bpm_ru_flow_instance
+        WHERE id = #{id}
+          AND status IN (2, 3)
+          AND end_time IS NOT NULL
+    </select>
+
+    <select id="selectInstancesByIds" resultType="com.tflow.app.bpm.server.entity.SysFlowInstance">
+        SELECT *
+        FROM bpm_ru_flow_instance
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectTasksByProcInstIds" resultType="com.tflow.app.bpm.server.entity.BizTask">
+        SELECT *
+        FROM bpm_ru_task
+        WHERE flow_proc_inst_id IN
+        <foreach collection="procInstIds" item="procInstId" open="(" separator="," close=")">#{procInstId}</foreach>
+    </select>
+
+    <select id="selectTaskIdsByProcInstIds" resultType="java.lang.Long">
+        SELECT id
+        FROM bpm_ru_task
+        WHERE flow_proc_inst_id IN
+        <foreach collection="procInstIds" item="procInstId" open="(" separator="," close=")">#{procInstId}</foreach>
+    </select>
+
+    <select id="selectCandidatesByTaskIds" resultType="com.tflow.app.bpm.server.entity.BizTaskCandidate">
+        SELECT *
+        FROM bpm_ru_task_candidate
+        WHERE biz_task_id IN
+        <foreach collection="taskIds" item="taskId" open="(" separator="," close=")">#{taskId}</foreach>
+    </select>
+
+    <select id="selectActivitiesByProcInstIds" resultType="com.tflow.app.bpm.server.entity.BizActivity">
+        SELECT *
+        FROM bpm_ru_activity
+        WHERE flow_proc_inst_id IN
+        <foreach collection="procInstIds" item="procInstId" open="(" separator="," close=")">#{procInstId}</foreach>
+    </select>
+
+    <select id="selectTaskLogsByProcInstIds" resultType="com.tflow.app.bpm.server.entity.BizTaskLog">
+        SELECT *
+        FROM bpm_ru_task_log
+        WHERE flow_proc_inst_id IN
+        <foreach collection="procInstIds" item="procInstId" open="(" separator="," close=")">#{procInstId}</foreach>
+    </select>
+
+    <!-- ==================== 1. 归档：写历史表 ==================== -->
+
+    <!--
+        INSERT IGNORE：并发 / 重跑时不会因为主键重复整批失败。
+
+        分片键（最后一列）：主表是 end_time，子表是 instance_complete_time ——
+        服务层会先把每行的 instance_complete_time 补成所属实例的 end_time，
+        所以同一批里混了两个季度也能各自落到自己的季度表。
+    -->
+    <insert id="insertInstanceHisBatch">
+        INSERT IGNORE INTO bpm_his_flow_instance
+        (id, tenant_id, flowable_instance_id, flow_definition_id, flow_version_id,
+         start_by, start_by_name, start_company_id, start_subsidiary_id, start_dept_id, start_top_dept_id,
+         start_time, end_time, status, result, variables, start_attachment_ids, attachment_count,
+         create_by, update_by, create_time, update_time, archived_at, instance_complete_time)
+        VALUES
+        <foreach collection="list" item="it" separator=",">
+            (#{it.id}, #{it.tenantId}, #{it.flowableInstanceId}, #{it.flowDefinitionId}, #{it.flowVersionId},
+             #{it.startBy}, #{it.startByName}, #{it.startCompanyId}, #{it.startSubsidiaryId},
+             #{it.startDeptId}, #{it.startTopDeptId},
+             #{it.startTime}, #{it.endTime}, #{it.status}, #{it.result},
+             #{it.variables,jdbcType=VARCHAR}, #{it.startAttachmentIds,jdbcType=VARCHAR}, #{it.attachmentCount},
+             #{it.createBy}, #{it.updateBy}, #{it.createTime}, #{it.updateTime},
+             NOW(), #{it.instanceCompleteTime})
+        </foreach>
+    </insert>
+
+    <insert id="insertTaskHisBatch">
+        INSERT IGNORE INTO bpm_his_task
+        (id, tenant_id, flow_task_id, flow_proc_inst_id, flow_def_id, flow_def_key,
+         task_def_key, task_name, form_key, variables, operations, attachment_ids,
+         business_key, business_type, assignee, task_status, same_as_starter,
+         due_time, create_time, claim_time, complete_time, approve_result, remark,
+         archived_at, instance_complete_time)
+        VALUES
+        <foreach collection="list" item="it" separator=",">
+            (#{it.id}, #{it.tenantId}, #{it.flowTaskId}, #{it.flowProcInstId}, #{it.flowDefId}, #{it.flowDefKey},
+             #{it.taskDefKey}, #{it.taskName}, #{it.formKey},
+             #{it.variables,jdbcType=VARCHAR}, #{it.operations,jdbcType=VARCHAR},
+             #{it.attachmentIds,jdbcType=VARCHAR},
+             #{it.businessKey}, #{it.businessType}, #{it.assignee}, #{it.taskStatus}, #{it.sameAsStarter},
+             #{it.dueTime}, #{it.createTime}, #{it.claimTime}, #{it.completeTime},
+             #{it.approveResult}, #{it.remark},
+             NOW(), #{it.instanceCompleteTime})
+        </foreach>
+    </insert>
+
+    <insert id="insertCandidateHisBatch">
+        INSERT IGNORE INTO bpm_his_task_candidate
+        (id, tenant_id, biz_task_id, flow_task_id, candidate_type, candidate_code,
+         candidate_org_type, candidate_org_id, archived_at, instance_complete_time)
+        VALUES
+        <foreach collection="list" item="it" separator=",">
+            (#{it.id}, #{it.tenantId}, #{it.bizTaskId}, #{it.flowTaskId}, #{it.candidateType},
+             #{it.candidateCode}, #{it.candidateOrgType}, #{it.candidateOrgId},
+             NOW(), #{it.instanceCompleteTime})
+        </foreach>
+    </insert>
+
+    <insert id="insertActivityHisBatch">
+        INSERT IGNORE INTO bpm_his_activity
+        (id, tenant_id, flow_proc_inst_id, flow_def_id, flow_def_key, activity_id, activity_name,
+         activity_type, execution_id, task_id, biz_task_id, visit_no, mi_index, status,
+         assignee, action, start_time, end_time, duration_ms, business_key, business_type,
+         context_json, archived_at, instance_complete_time)
+        VALUES
+        <foreach collection="list" item="it" separator=",">
+            (#{it.id}, #{it.tenantId}, #{it.flowProcInstId}, #{it.flowDefId}, #{it.flowDefKey},
+             #{it.activityId}, #{it.activityName}, #{it.activityType}, #{it.executionId},
+             #{it.taskId}, #{it.bizTaskId}, #{it.visitNo}, #{it.miIndex}, #{it.status},
+             #{it.assignee}, #{it.action}, #{it.startTime}, #{it.endTime}, #{it.durationMs},
+             #{it.businessKey}, #{it.businessType}, #{it.contextJson,jdbcType=VARCHAR},
+             NOW(), #{it.instanceCompleteTime})
+        </foreach>
+    </insert>
+
+    <insert id="insertTaskLogHisBatch">
+        INSERT IGNORE INTO bpm_his_task_log
+        (id, tenant_id, flow_proc_inst_id, flow_task_id, biz_task_id, task_def_key, task_name,
+         action, from_user, to_user, target_node_key, target_node_name, comment, create_time,
+         archived_at, instance_complete_time)
+        VALUES
+        <foreach collection="list" item="it" separator=",">
+            (#{it.id}, #{it.tenantId}, #{it.flowProcInstId}, #{it.flowTaskId}, #{it.bizTaskId},
+             #{it.taskDefKey}, #{it.taskName}, #{it.action}, #{it.fromUser}, #{it.toUser},
+             #{it.targetNodeKey}, #{it.targetNodeName}, #{it.comment}, #{it.createTime},
+             NOW(), #{it.instanceCompleteTime})
+        </foreach>
+    </insert>
+
+    <!-- ==================== 2. 清理：比对后再删 ==================== -->
+
+    <!--
+        两个查询的条件必须完全一致（同样的状态口径、同样的 end_time 左闭右开），
+        否则「对不上」的告警会天天误报。
+    -->
+    <select id="selectHisInstanceIdsInWindow" resultType="java.lang.Long">
+        SELECT id
+        FROM bpm_his_flow_instance
+        WHERE status IN (2, 3)
+          AND end_time IS NOT NULL
+          AND end_time &gt;= #{start}
+          AND end_time &lt; #{end}
+    </select>
+
+    <select id="selectRuInstanceIdsInWindow" resultType="java.lang.Long">
+        SELECT id
+        FROM bpm_ru_flow_instance
+        WHERE status IN (2, 3)
+          AND end_time IS NOT NULL
+          AND end_time &gt;= #{start}
+          AND end_time &lt; #{end}
+    </select>
+
+    <!--
+        删除按单表条件写，ShardingSphere 会广播到各分表、各自删自己那份。
+        子表倒着删：候选池 → 日志 → 轨迹 → 任务 → 实例。
+    -->
+    <delete id="deleteCandidatesByTaskIds">
+        DELETE FROM bpm_ru_task_candidate
+        WHERE biz_task_id IN
+        <foreach collection="taskIds" item="taskId" open="(" separator="," close=")">#{taskId}</foreach>
+    </delete>
+
+    <delete id="deleteTaskLogsByProcInstIds">
+        DELETE FROM bpm_ru_task_log
+        WHERE flow_proc_inst_id IN
+        <foreach collection="procInstIds" item="procInstId" open="(" separator="," close=")">#{procInstId}</foreach>
+    </delete>
+
+    <delete id="deleteActivitiesByProcInstIds">
+        DELETE FROM bpm_ru_activity
+        WHERE flow_proc_inst_id IN
+        <foreach collection="procInstIds" item="procInstId" open="(" separator="," close=")">#{procInstId}</foreach>
+    </delete>
+
+    <delete id="deleteTasksByIds">
+        DELETE FROM bpm_ru_task
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <!-- 任务已在上面删过；分表之后没有外键级联，顺序错了会留下孤儿行 -->
+    <delete id="deleteInstancesByIds">
+        DELETE FROM bpm_ru_flow_instance
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+</mapper>

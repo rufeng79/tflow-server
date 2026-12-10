@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tflow.app.bpm.server.mapper.normal.BpmArchiveMapper">
+
+    <!-- ==================== 3. 任务流水 ==================== -->
+
+    <insert id="insertJob" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO bpm_archive_job (window_start, window_end, delete_start, delete_end,
+                                     instance_count, deleted_count,
+                                     archive_total, archive_pending, purge_total, purge_pending,
+                                     status, error_msg, start_at)
+        VALUES (#{windowStart}, #{windowEnd}, #{deleteStart}, #{deleteEnd},
+                #{instanceCount}, #{deletedCount},
+                #{archiveTotal}, #{archivePending}, #{purgeTotal}, #{purgePending},
+                #{status}, #{errorMsg,jdbcType=VARCHAR}, #{startAt})
+    </insert>
+
+    <!-- 每一阶段收尾都走这里：状态 + 四个计数 + 结束时间一起落库 -->
+    <update id="updateJob">
+        UPDATE bpm_archive_job
+        SET instance_count  = #{instanceCount},
+            deleted_count   = #{deletedCount},
+            archive_total   = #{archiveTotal},
+            archive_pending = #{archivePending},
+            purge_total     = #{purgeTotal},
+            purge_pending   = #{purgePending},
+            status          = #{status},
+            error_msg       = #{errorMsg,jdbcType=VARCHAR},
+            finish_at       = #{finishAt,jdbcType=TIMESTAMP}
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectRecentJobs" resultType="com.tflow.app.bpm.server.entity.BpmArchiveJob">
+        SELECT *
+        FROM bpm_archive_job
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectJobById" resultType="com.tflow.app.bpm.server.entity.BpmArchiveJob">
+        SELECT *
+        FROM bpm_archive_job
+        WHERE id = #{id}
+    </select>
+
+    <!-- 列表页：默认按 id 倒序，条件都可选 -->
+    <select id="selectJobPage" resultType="com.tflow.app.bpm.server.entity.BpmArchiveJob">
+        SELECT *
+        FROM bpm_archive_job
+        <where>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="windowStartFrom != null">
+                AND window_start &gt;= #{windowStartFrom}
+            </if>
+            <if test="windowEndTo != null">
+                AND window_end &lt;= #{windowEndTo}
+            </if>
+        </where>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countJobs" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM bpm_archive_job
+        <where>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="windowStartFrom != null">
+                AND window_start &gt;= #{windowStartFrom}
+            </if>
+            <if test="windowEndTo != null">
+                AND window_end &lt;= #{windowEndTo}
+            </if>
+        </where>
+    </select>
+
+    <!--
+        位点：
+          备份位点 = 备份已完成（1 备份成功 / 4 清理成功 / 5 清理未完成 / 6 清理失败）的行里
+                    最大的 window_end —— 备份没跑完（2）或跑挂（3）都不推进；
+          清理位点 = 只有清理成功（4）的行才算，未完成 / 失败都要在同一窗口重跑。
+        重跑都是幂等的：复制用 INSERT IGNORE，删除按比对过的 id。
+    -->
+    <select id="selectArchiveWatermark" resultType="java.util.Date">
+        SELECT MAX(window_end)
+        FROM bpm_archive_job
+        WHERE status IN (1, 4, 5, 6)
+    </select>
+
+    <!-- 比这个还早的数据从来没备份过：清理阶段不会碰它 -->
+    <select id="selectArchiveFloor" resultType="java.util.Date">
+        SELECT MIN(window_start)
+        FROM bpm_archive_job
+        WHERE status IN (1, 4, 5, 6)
+    </select>
+
+    <select id="selectDeleteWatermark" resultType="java.util.Date">
+        SELECT MAX(delete_end)
+        FROM bpm_archive_job
+        WHERE status = 4
+    </select>
+
+</mapper>

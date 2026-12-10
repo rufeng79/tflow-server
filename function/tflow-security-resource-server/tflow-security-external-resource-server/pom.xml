@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.tflow</groupId>
+        <artifactId>tflow-security-resource-server</artifactId>
+        <version>${revision}</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>tflow-security-external-resource-server</artifactId>
+
+    <!--
+        外部部署形态的资源服务器：鉴权主链路全在 core 里，本模块只提供
+        「外部 Feign 入口 + 单域名 + 固定商户」这三处差异。
+    -->
+
+    <dependencies>
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-security-resource-server-core</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

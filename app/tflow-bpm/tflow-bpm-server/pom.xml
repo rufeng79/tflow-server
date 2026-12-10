@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.tflow</groupId>
+        <artifactId>tflow-web-server</artifactId>
+        <version>${revision}</version>
+        <relativePath>../../../function/tflow-web/tflow-web-server/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>tflow-bpm-server</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-security-internal-resource-server</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.flowable</groupId>
+            <artifactId>flowable-spring-boot-starter-process</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-sys-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-uid-client</artifactId>
+        </dependency>
+
+        <!-- 分表：bpm_ru_*（按 tenant_id 取模 3）/ bpm_his_*（按 instance_complete_time 季度） -->
+        <dependency>
+            <groupId>org.apache.shardingsphere</groupId>
+            <artifactId>shardingsphere-jdbc</artifactId>
+        </dependency>
+
+        <!-- 附件对象存储：S3 协议，RustFS / MinIO / OSS / COS 通用 -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- 归档的批处理编排要断言「先搬冷表、再删热表」的顺序 -->
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

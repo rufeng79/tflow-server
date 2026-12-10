@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tflow.app.sys.server.mapper.SysmUserPermissionSnapshotMapper">
+
+    <!--
+        用户权限快照：一行 = 一个用户，role_ids / perm_ids 两个 JSON 数组。
+
+        鉴权只走唯一键：SELECT ... WHERE user_id = ? → 反序列化两个数组。
+        刷新时从源表（sys_user_post / sys_post_role / sys_user_extra_role / sys_role_perm）重算，
+        整行覆盖写回（ON DUPLICATE KEY UPDATE），不存在的用户补插。
+
+        expire_at 记「角色里最早的到期时间」：快照物化后无法在读取时逐行过滤过期，
+        留给读侧判断「这一行该重建了」。
+    -->
+
+    <sql id="columns">
+        id, tenant_id AS tenantId, user_id AS userId,
+        role_ids AS roleIds, perm_ids AS permIds,
+        expire_at AS expireAt, create_time AS createTime, update_time AS updateTime
+    </sql>
+
+    <select id="selectByUser" resultType="com.tflow.app.sys.server.entity.SysmUserPermissionSnapshot">
+        SELECT
+        <include refid="columns"/>
+        FROM sys_user_permission_snapshot
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+    </select>
+
+    <!-- 整批覆盖：唯一键 user_id 命中就更新，否则插入。失去全部授权的用户写 []，不删行 -->
+    <insert id="upsertBatch">
+        INSERT INTO sys_user_permission_snapshot (tenant_id, user_id, role_ids, perm_ids, expire_at)
+        VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.tenantId}, #{row.userId},
+             #{row.roleIds}, #{row.permIds}, #{row.expireAt,jdbcType=TIMESTAMP})
+        </foreach>
+        ON DUPLICATE KEY UPDATE tenant_id = VALUES(tenant_id),
+                                role_ids  = VALUES(role_ids),
+                                perm_ids  = VALUES(perm_ids),
+                                expire_at = VALUES(expire_at)
+    </insert>
+
+    <delete id="deleteByUser">
+        DELETE
+        FROM sys_user_permission_snapshot
+        WHERE tenant_id = #{tenantId}
+          AND user_id = #{userId}
+    </delete>
+
+    <delete id="deleteByTenant">
+        DELETE
+        FROM sys_user_permission_snapshot
+        WHERE tenant_id = #{tenantId}
+    </delete>
+
+    <select id="selectPostRoles" resultType="com.tflow.app.sys.server.dto.UserRoleRelation">
+        SELECT up.user_id AS userId,
+               pr.role_id AS roleId
+        FROM sys_user_post up
+                 INNER JOIN sys_post_role pr ON pr.post_id = up.post_id
+        WHERE up.tenant_id = #{tenantId}
+          AND up.status = 1
+          AND up.user_id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">#{userId}</foreach>
+    </select>
+
+    <select id="selectExtraRoles" resultType="com.tflow.app.sys.server.dto.UserRoleRelation">
+        SELECT user_id AS userId,
+               role_id AS roleId,
+               expire_at AS expireAt
+        FROM sys_user_extra_role
+        WHERE tenant_id = #{tenantId}
+          AND (expire_at IS NULL OR expire_at > NOW())
+          AND user_id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">#{userId}</foreach>
+    </select>
+
+    <select id="selectRolePerms" resultType="com.tflow.app.sys.server.dto.RolePermRelation">
+        SELECT role_id AS roleId,
+               perm_id AS permId
+        FROM sys_role_perm
+        WHERE tenant_id = #{tenantId}
+          AND role_id IN
+        <foreach collection="roleIds" item="roleId" open="(" separator="," close=")">#{roleId}</foreach>
+    </select>
+
+    <!--
+        持有这些角色的用户：岗位链路（在职）+ 直授链路（未过期）。
+        角色的权限变了要刷新的就是这批人。
+    -->
+    <select id="selectUserIdsByRoles" resultType="java.lang.Long">
+        SELECT DISTINCT up.user_id
+        FROM sys_user_post up
+                 INNER JOIN sys_post_role pr ON pr.post_id = up.post_id
+        WHERE up.tenant_id = #{tenantId}
+          AND up.status = 1
+          AND pr.role_id IN
+        <foreach collection="roleIds" item="roleId" open="(" separator="," close=")">#{roleId}</foreach>
+        UNION
+        SELECT DISTINCT user_id
+        FROM sys_user_extra_role
+        WHERE tenant_id = #{tenantId}
+          AND role_id IN
+        <foreach collection="roleIds" item="roleId" open="(" separator="," close=")">#{roleId}</foreach>
+    </select>
+
+    <select id="selectUserIdsByPosts" resultType="java.lang.Long">
+        SELECT DISTINCT user_id
+        FROM sys_user_post
+        WHERE tenant_id = #{tenantId}
+          AND status = 1
+          AND post_id IN
+        <foreach collection="postIds" item="postId" open="(" separator="," close=")">#{postId}</foreach>
+    </select>
+
+    <select id="selectAllUserIds" resultType="java.lang.Long">
+        SELECT id
+        FROM sys_user
+        WHERE tenant_id = #{tenantId}
+    </select>
+
+</mapper>

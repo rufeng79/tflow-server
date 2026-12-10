@@ -1,0 +1,295 @@
+#####################################################################
+# 审批附件（RustFS / S3）接口示例 —— VS Code REST Client（humao.rest-client）
+#
+# 用法：
+#   1. 装扩展 "REST Client"（humao.rest-client）
+#   2. 改下面的 @token（浏览器 DevTools → Network → 任一请求的 Authorization 头，
+#      或登录接口返回的 access_token）
+#   3. 把 < ./samples/invoice.pdf 换成你自己的文件路径（相对本文件所在目录）
+#   4. 点每个请求上方的 "Send Request"
+#
+# 权限码（权限没配会 403）：bpm:api:file:upload / bpm:api:file:view /
+#                          bpm:api:file:delete / bpm:api:approve
+#####################################################################
+
+# 走网关（推荐，和前端一致）
+@host = https://bpmn.myservice.xin
+# 直连 bpm-server（排查网关问题时用，二选一）
+# @host = http://127.0.0.1:19002
+
+@token = eyJraWQiOiJhdXRoLWtleS0xIiwiYWxnIjoiUlMyNTYifQ.eyJ0ZW5hbnRfaWQiOjEwLCJzdWIiOiJ3YW5nd3UiLCJjb21wYW55X2lkIjoxMywiaXNzIjoiaHR0cHM6Ly9kZXYuYXV0aC5teXNlcnZpY2UueGluIiwicG9zaXRpb25fY29kZXMiOlsieWFuZmF6aHVndWFuIl0sImF1ZCI6InN5cy1zZXJ2ZXIiLCJuYmYiOjE3OTUzOTUyNDksInVzZXJfaWQiOjE2LCJzY29wZSI6WyJyZWFkIiwib3BlbmlkIiwid3JpdGUiXSwiZXhwIjoxNzk1Mzk4ODQ5LCJzdWJzaWRpYXJ5X2lkIjoxNCwiaWF0IjoxNzk1Mzk1MjQ5LCJ1c2VyX3JvbGVfY29kZXMiOltdLCJqdGkiOiI2YzFlN2JlNC1jNDg2LTQwOGUtYTJiZi05MGIzYTVkMDM0Y2IiLCJwb3NpdGlvbl9yb2xlX2NvZGVzIjpbImFkbWluIl0sInVzZXJuYW1lIjoid2FuZ3d1In0.Me_qpmmbbursl5xkRyjJFdZ6y8hheyXvDqLgvRTPevbiLTJaPN9v52tiYeRzjrIlFMgr1FH3Vu5oQzyME9v3TFcwtaqD7LqJ6uhNaaF0CDo15VxfAK9nPZmrZJLS-6XgTJJqQEgmgAPFPNjbZOBYcwo23ZDKajcc2c8-CTGGsL1ApNYaL_mn1ozptuPwPx9MeCe5spYDTTDxlpmaPPXeksyzen3wAG_WRma_M3pjrR78KA7sdbJJ34ctgm7CNb4Qzeu1H04YxG1WFbe0YMBRGRmKOpTFHZws9qs-blfTteBmrAwq5vsNHxYFo8acVYOwGPel-KoJGulMHEJftVzcag
+@taskId = TASK-替换成真实任务id
+@bizTaskId = 1
+
+
+#####################################################################
+# 1. 上传附件（临时态，未绑定业务）
+#    返回 data.id 就是后面审批要用的附件 id
+#####################################################################
+
+### 1.1 上传 PDF / Word（# @name 让后面的请求能直接引用返回值）
+# @name uploadPdf
+POST {{host}}/api/bpm-server/files
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="invoice.pdf"
+Content-Type: application/pdf
+
+< ./samples/invoice.pdf
+--WebAppBoundary--
+
+### 1.2 上传图片（截图 / 发票照片）
+# @name uploadImage
+POST {{host}}/api/bpm-server/files
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="receipt.jpg"
+Content-Type: image/jpeg
+
+< ./samples/receipt.jpg
+--WebAppBoundary--
+
+### 1.3 上传 Excel
+POST {{host}}/api/bpm-server/files
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="明细.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./samples/detail.xlsx
+--WebAppBoundary--
+
+# 成功返回：
+# {
+#   "code": "0",
+#   "data": {
+#     "id": 12,
+#     "name": "invoice.pdf",
+#     "size": 183422,
+#     "contentType": "application/pdf",
+#     "ext": "pdf",
+#     "url": "/api/bpm-server/files/12/content",
+#     "uploaderName": "zhangsan",
+#     "createTime": "2026-11-22 22:30:11"
+#   }
+# }
+#
+# 常见错误：
+#   FILE-400 文件超过大小上限 20MB / 不支持的文件类型：exe / 文件内容与扩展名不匹配
+#   FILE-500 文件保存失败（RustFS 不通或密钥错，看 bpm-server 日志）
+#   401      token 过期
+#   403      没配 bpm:api:file:upload 权限
+
+
+#####################################################################
+# 2. 查附件元数据 / 下载 / 删除
+#####################################################################
+
+### 2.1 查元数据（临时态只有上传人可见）
+GET {{host}}/api/bpm-server/files/2
+Authorization: Bearer {{token}}
+
+### 2.2 下载（响应体存成文件；路径相对本 http 文件）
+# 注：>> 会把响应体写到文件，>>! 覆盖已存在的文件
+GET {{host}}/api/bpm-server/files/2/content
+Authorization: Bearer {{token}}
+>> ./downloads/invoice.pdf
+
+### 2.3 内联预览（图片在富文本里显示用，浏览器里直接开这个地址）
+GET {{host}}/api/bpm-server/files/4/content?inline=true
+Authorization: Bearer {{token}}
+
+### 2.4 删除临时附件（已绑定的不能删，会报 FILE-409）
+DELETE {{host}}/api/bpm-server/files/12
+Authorization: Bearer {{token}}
+
+
+#####################################################################
+# 3. 审批提交（把附件 id 一起带上）
+#    action 只能是 pass / reject / return
+#####################################################################
+
+### 3.1 通过 —— 自动引用 1.1 上传返回的附件 id
+POST {{host}}/api/bpm-server/runtime/tasks/{{taskId}}/approval
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "action": "pass",
+  "comment": "发票核对无误，同意",
+  "attachmentIds": [{{uploadPdf.response.body.$.data.id}}],
+  "variables": {
+    "approvedAmount": 12000
+  }
+}
+
+### 3.2 通过 —— 同时带两个附件（手写 id，便于对照）
+POST {{host}}/api/bpm-server/runtime/tasks/{{taskId}}/approval
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "action": "pass",
+  "comment": "同意，补充材料见附件",
+  "attachmentIds": [12, 13]
+}
+
+### 3.3 驳回（附件可选）
+POST {{host}}/api/bpm-server/runtime/tasks/{{taskId}}/approval
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "action": "reject",
+  "comment": "发票抬头开错，请重开",
+  "attachmentIds": [{{uploadImage.response.body.$.data.id}}]
+}
+
+### 3.4 退回指定节点（targetTaskKey 必填）
+POST {{host}}/api/bpm-server/runtime/tasks/{{taskId}}/approval
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "action": "return",
+  "targetTaskKey": "apply",
+  "comment": "请补充费用明细"
+}
+
+# 成功返回：
+# {
+#   "code": "0",
+#   "data": {
+#     "taskId": "TASK-xxxx",
+#     "processInstanceId": "PROC-xxxx",
+#     "action": "pass",
+#     "finished": false,
+#     "nextTaskKey": "managerApprove",
+#     "variables": { "approvedAmount": 12000 }
+#   }
+# }
+#
+# 附件相关的失败会让整个审批回滚（不会出现「批了但附件没绑上」）：
+#   FILE-404 附件不存在或已被删除
+#   FILE-409 附件「xxx.pdf」已被使用 / 附件状态已变更，请重新上传
+#   FILE-403 只能绑定自己上传的附件
+
+
+#####################################################################
+# 4. 详情页取附件（按业务批量查，返回按 biz_id 分组）
+#####################################################################
+
+### 4.1 单个任务的附件（bizType=task，bizIds 是 biz_task.id，不是 Flowable taskId）
+GET {{host}}/api/bpm-server/files?bizType=task&bizIds={{bizTaskId}}
+Authorization: Bearer {{token}}
+
+### 4.2 多个任务一次拿全（逗号分隔）
+GET {{host}}/api/bpm-server/files?bizType=task&bizIds=1,2,3
+Authorization: Bearer {{token}}
+
+# 返回：
+# {
+#   "code": "0",
+#   "data": {
+#     "1": [ { "id": 12, "name": "invoice.pdf", "size": 183422, "...": "..." } ],
+#     "2": []
+#   }
+# }
+
+
+#####################################################################
+# 5. 怎么拿到 bizTaskId（审批附件挂在 biz_task.id 上）
+#####################################################################
+
+### 5.1 我的待办列表 —— id 是 Flowable taskId（审批用），bizTaskId 是附件查询用
+GET {{host}}/api/bpm-server/runtime/tasks?type=todo&page=1&size=10
+Authorization: Bearer {{token}}
+
+### 5.2 节点轨迹 —— 每个节点都带 bizTaskId，直接喂给 §4.1 查附件
+GET {{host}}/api/bpm-server/runtime/process/PROC-替换实例id/nodes
+Authorization: Bearer {{token}}
+
+### 5.3 流程实例详情（含当前待办 / 表单数据 / 变量）
+GET {{host}}/api/bpm-server/runtime/process/PROC-替换实例id/detail
+Authorization: Bearer {{token}}
+
+
+#####################################################################
+# 6. 发起流程时带附件（落在 sys_flow_instance.attachment_ids）
+#    发起附件的 category 为 start，审批附件的 category 为 approval
+#####################################################################
+
+### 6.1 发起 —— 自动引用 1.1 上传的附件
+POST {{host}}/api/bpm-server/runtime/process/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "flowDefinitionId": 1,
+  "flowVersionId": 1,
+  "formId": 1,
+  "attachmentIds": [{{uploadPdf.response.body.$.data.id}}],
+  "variables": {
+    "reason": "出差报销",
+    "amount": 12000
+  }
+}
+
+# 绑定与发起同事务：附件被别人用了 / 不存在，整个发起回滚，
+# 不会留下「流程发起了但附件没挂上」的实例。
+
+
+#####################################################################
+# 7. 按流程实例查全部附件（发起 + 各审批节点，一次拿全）
+#####################################################################
+
+### 7.1 实例附件列表
+GET {{host}}/api/bpm-server/runtime/process/d3e93e48-e670-11f1-927d-9ee61c6d570b/attachments
+Authorization: Bearer {{token}}
+
+# 返回（按「发起 → 各审批节点」的顺序平铺）：
+# {
+#   "code": "0",
+#   "data": {
+#     "processInstanceId": "PROC-5005",
+#     "processName": "出差报销",
+#     "processVersion": 1,
+#     "startBy": 1,
+#     "startByName": "admin",
+#     "attachementData": [
+#       {
+#         "id": "ATT-5004",
+#         "name": "出差申请单.pdf",
+#         "size": 120000,
+#         "category": "start",
+#         "uploaderId": 1,
+#         "uploaderName": "admin",
+#         "nodeId": "",
+#         "nodeName": "发起申请",
+#         "uploadedAt": "2026-11-22T02:00:10.000+08:00"
+#       },
+#       {
+#         "id": "ATT-5005",
+#         "name": "交接说明.pdf",
+#         "size": 96000,
+#         "category": "approval",
+#         "uploaderId": 1,
+#         "uploaderName": "admin",
+#         "nodeId": "managerApprove",
+#         "nodeName": "直接主管",
+#         "uploadedAt": "2026-11-22T02:05:32.677+08:00"
+#       }
+#     ]
+#   }
+# }
+#
+# 说明：
+#   - id 是 "ATT-" + sys_file.id，下载仍走 GET /files/{数字id}/content
+#   - 发起附件 nodeId 为空串（不属于任何 userTask）
+#   - 只返回已绑定的附件（sys_file.status=1），临时件不会出现在这里

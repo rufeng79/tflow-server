@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1254" viewBox="0 0 1240 1254" role="img" aria-label="TFlow 后端整体架构图">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#94a3b8"/>
+    </marker>
+    <linearGradient id="hg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <style>
+      text { font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif; }
+      .title { font-size: 24px; font-weight: 700; fill: #111827; }
+      .subtitle { font-size: 12px; fill: #6b7280; }
+      .layer { font-size: 13px; font-weight: 700; }
+      .cardtitle { font-size: 14px; font-weight: 700; fill: #111827; }
+      .cardline { font-size: 11px; fill: #4b5563; }
+      .small { font-size: 10.5px; fill: #4b5563; }
+      .tag { font-size: 10px; fill: #64748b; }
+    </style>
+  </defs>
+
+  <rect width="1240" height="1254" fill="#f8fafc"/>
+  <rect x="0" y="0" width="1240" height="6" fill="url(#hg)"/>
+
+  <!-- 标题 -->
+  <text x="40" y="44" class="title">TFlow 后端整体架构图</text>
+  <text x="40" y="68" class="subtitle">Java 17  ·  Spring Boot 4.0.7  ·  Spring Cloud 2025  ·  MyBatis-Plus  ·  Nacos  ·  多租户 SaaS</text>
+  <rect x="1030" y="22" width="170" height="34" rx="17" fill="#eef2ff" stroke="#c7d2fe"/>
+  <text x="1115" y="44" text-anchor="middle" font-size="11" fill="#4338ca">源码：app / function</text>
+
+  <!-- ① 客户端层：左=管理后台直连网关；右=租户 UI → external-app-server → 网关 -->
+  <rect x="40" y="90" width="520" height="100" rx="12" fill="#f0f5ff" stroke="#dbe4ff"/>
+  <text x="56" y="112" class="layer" fill="#4338ca">① 客户端层</text>
+  <rect x="140" y="124" width="320" height="54" rx="8" fill="#ffffff" stroke="#c7d2fe"/>
+  <text x="300" y="146" text-anchor="middle" class="cardtitle" font-size="12.5">管理后台前端（tflow-admin）</text>
+  <text x="300" y="166" text-anchor="middle" class="small">用户 / 商户 / 权限 / MFA 管理</text>
+
+  <rect x="580" y="90" width="620" height="100" rx="12" fill="#f0f5ff" stroke="#dbe4ff"/>
+  <text x="596" y="112" class="layer" fill="#4338ca">① 客户端层</text>
+  <rect x="680" y="124" width="340" height="54" rx="8" fill="#ffffff" stroke="#c7d2fe"/>
+  <text x="850" y="146" text-anchor="middle" class="cardtitle" font-size="12.5">租户业务应用 UI</text>
+  <text x="850" y="166" text-anchor="middle" class="small">example/tflow-external-app-ui</text>
+
+  <rect x="680" y="224" width="340" height="54" rx="8" fill="#ffffff" stroke="#fcd34d"/>
+  <text x="850" y="246" text-anchor="middle" class="cardtitle" font-size="12.5">tflow-external-app-server</text>
+  <text x="850" y="266" text-anchor="middle" class="small" fill="#b45309">外部资源服务器 · 调用网关 /external/**</text>
+
+  <text x="862" y="208" font-size="9" fill="#64748b">调用</text>
+  <path d="M300,194 L300,294" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M850,194 L850,214" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M850,282 L850,296" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- ② 接入层 -->
+  <rect x="40" y="306" width="1160" height="112" rx="12" fill="#eef7ff" stroke="#d6e8ff"/>
+  <text x="56" y="328" class="layer" fill="#0369a1">② 接入层 · 统一网关</text>
+  <rect x="140" y="336" width="960" height="70" rx="8" fill="#ffffff" stroke="#bae6fd"/>
+  <text x="156" y="358" class="cardtitle" font-size="13">Spring Cloud Gateway（:10000）  ·  lb:// 服务发现  ·  DomainTenantFilter：域名 → tenant_id</text>
+  <text x="156" y="378" class="small">路由：/api/auth-server · /api/sys-server · /api/bpm-server · /api/mfa-server · /api/internal-app-server</text>
+  <text x="156" y="397" class="small" fill="#0369a1" font-weight="600">外部资源服务器主动调用：/external/auth-server · /external/sys-server（不走客户端入站链路）</text>
+  <path d="M620,422 L620,440" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- ③ 应用服务层 -->
+  <rect x="40" y="450" width="1160" height="282" rx="12" fill="#f0fdf4" stroke="#d5f5df"/>
+  <text x="56" y="472" class="layer" fill="#15803d">③ 应用服务层 · 业务微服务</text>
+
+  <rect x="56" y="484" width="214" height="144" rx="9" fill="#ffffff" stroke="#bbf7d0"/>
+  <rect x="56" y="484" width="214" height="4" rx="2" fill="#4f46e5"/>
+  <text x="70" y="508" class="cardtitle">auth-server</text>
+  <text x="70" y="528" class="tag">:19000 · auth_server 库</text>
+  <text x="70" y="550" class="cardline">OAuth2 授权服务器 / 登录</text>
+  <text x="70" y="568" class="cardline">JWT 签发（user_id、tenant_id）</text>
+  <text x="70" y="586" class="cardline">会话、OAuth2 Client 注册</text>
+  <text x="70" y="604" class="cardline">Feign 查询 sys-server 用户</text>
+
+  <rect x="284" y="484" width="214" height="144" rx="9" fill="#ffffff" stroke="#bbf7d0"/>
+  <rect x="284" y="484" width="214" height="4" rx="2" fill="#0ea5e9"/>
+  <text x="298" y="508" class="cardtitle">sys-server</text>
+  <text x="298" y="528" class="tag">:19001 · sys_server 库</text>
+  <text x="298" y="550" class="cardline">用户 / 部门 / 岗位 / 角色</text>
+  <text x="298" y="568" class="cardline">权限 / 菜单 / 数据权限</text>
+  <text x="298" y="586" class="cardline">租户与 OAuth2 Client 管理</text>
+  <text x="298" y="604" class="cardline">对外提供 Feign 能力</text>
+
+  <rect x="512" y="484" width="214" height="144" rx="9" fill="#ffffff" stroke="#bbf7d0"/>
+  <rect x="512" y="484" width="214" height="4" rx="2" fill="#f59e0b"/>
+  <text x="526" y="508" class="cardtitle">mfa-server</text>
+  <text x="526" y="528" class="tag">:19003 · mfa_server 库</text>
+  <text x="526" y="550" class="cardline">TOTP / 邮箱 / 短信因子</text>
+  <text x="526" y="568" class="cardline">绑定 / 解绑 / 审计日志</text>
+  <text x="526" y="586" class="cardline">验证码下发（tflow-message）</text>
+  <text x="526" y="604" class="cardline">Feign 查询用户 / 租户</text>
+
+  <rect x="740" y="484" width="214" height="144" rx="9" fill="#ffffff" stroke="#bbf7d0"/>
+  <rect x="740" y="484" width="214" height="4" rx="2" fill="#8b5cf6"/>
+  <text x="754" y="508" class="cardtitle">bpm-server</text>
+  <text x="754" y="528" class="tag">:19002 · bpm_server 库</text>
+  <text x="754" y="550" class="cardline">Flowable 流程引擎</text>
+  <text x="754" y="568" class="cardline">定义 / 运行时 / 任务 / 表单</text>
+  <text x="754" y="586" class="cardline">文件存储（RustFS / S3）</text>
+  <text x="754" y="604" class="cardline">按 tenant_id 分库分表</text>
+
+  <rect x="968" y="484" width="214" height="144" rx="9" fill="#ffffff" stroke="#bbf7d0"/>
+  <rect x="968" y="484" width="214" height="4" rx="2" fill="#ec4899"/>
+  <text x="982" y="508" class="cardtitle">uid-server</text>
+  <text x="982" y="528" class="tag">:19005 · 无业务库</text>
+  <text x="982" y="550" class="cardline">分布式 ID 分配</text>
+  <text x="982" y="568" class="cardline">号段 + Redisson 分布式锁</text>
+  <text x="982" y="586" class="cardline">Nacos 实例独占锁</text>
+  <text x="982" y="604" class="cardline">供 bpm 等服务调用</text>
+
+  <rect x="450" y="642" width="340" height="46" rx="7" fill="#ffffff" stroke="#bbf7d0"/>
+  <text x="620" y="660" text-anchor="middle" class="small">example/tflow-internal-app-server</text>
+  <text x="620" y="677" text-anchor="middle" class="tag">内部资源服务器（示例）</text>
+  <text x="56" y="708" class="small">服务间调用：OpenFeign + X-User-Context / X-Tenant-Context 透传（auth⇄sys、mfa→sys/auth、bpm→sys/uid、security-core→sys/auth）</text>
+  <path d="M620,736 L620,754" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- ④ 公共服务层 -->
+  <rect x="40" y="764" width="1160" height="180" rx="12" fill="#faf5ff" stroke="#eddcff"/>
+  <text x="56" y="786" class="layer" fill="#7e22ce">④ 公共服务层（function/）· 可复用基础能力</text>
+  <rect x="56" y="798" width="270" height="58" rx="8" fill="#ffffff" stroke="#e9d5ff"/>
+  <text x="70" y="820" class="cardtitle" font-size="12.5">tflow-web</text>
+  <text x="70" y="842" class="small">core / client / server · Result · 异常 · 校验 · Tracing</text>
+  <rect x="342" y="798" width="270" height="58" rx="8" fill="#ffffff" stroke="#e9d5ff"/>
+  <text x="356" y="820" class="cardtitle" font-size="12.5">tflow-security-resource-server</text>
+  <text x="356" y="842" class="small">core / internal / external · JWT 鉴权 · 权限过滤</text>
+  <rect x="628" y="798" width="270" height="58" rx="8" fill="#ffffff" stroke="#e9d5ff"/>
+  <text x="642" y="820" class="cardtitle" font-size="12.5">tflow-mybatis-plus</text>
+  <text x="642" y="842" class="small">租户拦截器 · 分页 · 审计字段填充 · p6spy</text>
+  <rect x="914" y="798" width="270" height="58" rx="8" fill="#ffffff" stroke="#e9d5ff"/>
+  <text x="928" y="820" class="cardtitle" font-size="12.5">tflow-open-feign</text>
+  <text x="928" y="842" class="small">Feign 客户端 · 上下文透传 · fallback</text>
+  <rect x="56" y="868" width="270" height="58" rx="8" fill="#ffffff" stroke="#e9d5ff"/>
+  <text x="70" y="890" class="cardtitle" font-size="12.5">tflow-common</text>
+  <text x="70" y="912" class="small">AuthUser · Result · 常量 · 通用工具</text>
+  <rect x="342" y="868" width="270" height="58" rx="8" fill="#ffffff" stroke="#e9d5ff"/>
+  <text x="356" y="890" class="cardtitle" font-size="12.5">tflow-cache</text>
+  <text x="356" y="912" class="small">Ehcache · Redis 抽象 · Redisson 锁</text>
+  <rect x="628" y="868" width="270" height="58" rx="8" fill="#ffffff" stroke="#e9d5ff"/>
+  <text x="642" y="890" class="cardtitle" font-size="12.5">tflow-message</text>
+  <text x="642" y="912" class="small">阿里云邮件 / 短信 · 验证码服务</text>
+  <rect x="914" y="868" width="270" height="58" rx="8" fill="#ffffff" stroke="#e9d5ff"/>
+  <text x="928" y="890" class="cardtitle" font-size="12.5">tflow-nacos</text>
+  <text x="928" y="912" class="small">服务注册发现 · 配置中心</text>
+  <path d="M620,948 L620,966" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- ⑤ 基础设施 -->
+  <rect x="40" y="976" width="1160" height="120" rx="12" fill="#fff7ed" stroke="#ffedd5"/>
+  <text x="56" y="998" class="layer" fill="#c2410c">⑤ 基础设施 · 外部依赖</text>
+  <rect x="56" y="1010" width="214" height="68" rx="8" fill="#ffffff" stroke="#fed7aa"/>
+  <text x="70" y="1031" class="cardtitle" font-size="12.5">MySQL</text>
+  <text x="70" y="1049" class="small">auth_server / sys_server</text>
+  <text x="70" y="1065" class="small">mfa_server / bpm_server</text>
+  <rect x="284" y="1010" width="214" height="68" rx="8" fill="#ffffff" stroke="#fed7aa"/>
+  <text x="298" y="1031" class="cardtitle" font-size="12.5">Redis</text>
+  <text x="298" y="1049" class="small">Session / 验证码缓存</text>
+  <text x="298" y="1065" class="small">Redisson 分布式锁</text>
+  <rect x="512" y="1010" width="214" height="68" rx="8" fill="#ffffff" stroke="#fed7aa"/>
+  <text x="526" y="1031" class="cardtitle" font-size="12.5">Nacos</text>
+  <text x="526" y="1049" class="small">服务注册 / 发现</text>
+  <text x="526" y="1065" class="small">配置中心</text>
+  <rect x="740" y="1010" width="214" height="68" rx="8" fill="#ffffff" stroke="#fed7aa"/>
+  <text x="754" y="1031" class="cardtitle" font-size="12.5">RustFS（S3）</text>
+  <text x="754" y="1049" class="small">BPM 流程文件存储</text>
+  <text x="754" y="1065" class="small">docker-compose 部署</text>
+  <rect x="968" y="1010" width="214" height="68" rx="8" fill="#ffffff" stroke="#fed7aa"/>
+  <text x="982" y="1031" class="cardtitle" font-size="12.5">阿里云</text>
+  <text x="982" y="1049" class="small">邮件 / 短信下发</text>
+  <text x="982" y="1065" class="small">MFA 与密码验证码</text>
+
+  <!-- 横切能力 -->
+  <rect x="40" y="1112" width="1160" height="100" rx="12" fill="#f1f5f9" stroke="#e2e8f0"/>
+  <text x="56" y="1134" class="layer" fill="#475569">横切能力</text>
+  <rect x="56" y="1142" width="356" height="58" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="70" y="1164" class="small" font-weight="600">多租户隔离</text>
+  <text x="70" y="1182" class="small">JWT tenant_id → TenantContextHolder</text>
+  <text x="70" y="1198" class="small">→ MyBatis-Plus 行级过滤 → Feign 头透传</text>
+  <rect x="432" y="1142" width="356" height="58" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="446" y="1164" class="small" font-weight="600">统一鉴权</text>
+  <text x="446" y="1182" class="small">ApiAuthorizationManager + @PreAuthorize</text>
+  <text x="446" y="1198" class="small">+ 菜单 / 数据权限</text>
+  <rect x="808" y="1142" width="356" height="58" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="822" y="1164" class="small" font-weight="600">可观测</text>
+  <text x="822" y="1182" class="small">Actuator + Micrometer Tracing</text>
+  <text x="822" y="1198" class="small">traceId / spanId</text>
+
+  <text x="40" y="1236" class="tag">说明：数据库表结构由 db/&lt;service&gt;/changelog 下的 Liquibase 变更集管理；外部资源服务器不经过网关入站，而是主动调用网关 /external/** 路由访问 auth / sys。</text>
+</svg>

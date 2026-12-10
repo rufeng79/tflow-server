@@ -1,0 +1,40 @@
+# RustFS 单机部署（开发 / 小规模）
+# 用法：
+#   cp .env.example .env   # 改掉默认密钥
+#   docker compose up -d
+# 控制台 http://127.0.0.1:9001  S3 API http://127.0.0.1:9000
+name: bpm-rustfs
+
+services:
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: bpm-rustfs
+    restart: unless-stopped
+    # 只监听本机，避免笔记本上的桶暴露到局域网；服务器部署改成 "9000:9000" 并配防火墙
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    environment:
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY is required}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY is required}
+      RUSTFS_OBS_LOGGER_LEVEL: "warn"
+      RUSTFS_OBS_LOG_DIRECTORY: "/var/log/rustfs/"
+      # 启用 S3 虚拟主机风格需要域名；本地用 path-style，不用配
+      # RUSTFS_SERVER_DOMAINS: "s3.example.com"
+    volumes:
+      # 单盘（SNSD）模式：无纠删码，仅适合开发
+      - rustfs-data:/data
+      - rustfs-logs:/var/log/rustfs
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  rustfs-data:
+  rustfs-logs:

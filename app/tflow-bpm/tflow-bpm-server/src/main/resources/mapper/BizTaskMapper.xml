@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tflow.app.bpm.server.mapper.sharding.BizTaskMapper">
+
+    <!--
+        候选池里有我的谓词 —— 待认领列表和「认领前置校验」共用，避免两处口径写岔。
+
+        候选标识来自登录时放进 JWT 的职务 id、角色 id 与职级值，不实时查人事表：
+          候选类型 1（用户）→ 候选值 = 我的登录名
+          候选类型 3（职务）→ 候选值 = 我持有的职务 id
+          候选类型 4（职级）→ 候选值 = 我持有的职务等级（position.pos_level）
+          候选类型 0 / 2   → 已下线的「候选角色」，只为老流程保留，按我持有的角色 id 匹配
+
+        职务 / 职级（以及老的角色候选）的 candidate_code 存的是「组织 id:标识」，组织 id 是发起人
+        所在的公司 / 子公司 / 顶级部门 / 当前部门（由节点的 candidateGroupOrgType 决定）。
+        传进来的标识已按「我的当前部门 / 顶级部门 / 公司（或子公司）」展开成同样的格式，
+        所以这里直接按值 IN 匹配 —— 组织范围已经含在标识里，不再单独比对
+        candidate_org_type / candidate_org_id。
+    -->
+    <sql id="claimableCandidateCondition">
+        (
+        (c.candidate_type = 1 AND c.candidate_code = #{username})
+        <!-- 角色候选已下线：0 = 解析出来的未知类型，2 = 历史数据里的角色，两种都按角色匹配，免得老流程的任务没人能认领 -->
+        <if test="roleCodes != null and roleCodes.size() > 0">
+            OR (
+            c.candidate_type IN (0, 2)
+            AND c.candidate_code IN
+            <foreach collection="roleCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+            )
+        </if>
+        <if test="positionCodes != null and positionCodes.size() > 0">
+            OR (
+            c.candidate_type = 3
+            AND c.candidate_code IN
+            <foreach collection="positionCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+            )
+        </if>
+        <if test="positionLevels != null and positionLevels.size() > 0">
+            OR (
+            c.candidate_type = 4
+            AND c.candidate_code IN
+            <foreach collection="positionLevels" item="code" open="(" separator="," close=")">#{code}</foreach>
+            )
+        </if>
+        )
+    </sql>
+
+    <select id="selectUnassignedTasks" resultType="com.tflow.app.bpm.server.entity.BizTask">
+        SELECT t.*
+        FROM bpm_ru_task t
+        JOIN bpm_ru_task_candidate c ON c.biz_task_id = t.id
+        WHERE t.task_status = 0
+        AND <include refid="claimableCandidateCondition"/>
+        ORDER BY t.create_time DESC
+    </select>
+
+    <!--
+        认领前置校验：这个任务上有没有命中我的候选行。
+        只查候选表，不关心任务状态 —— 状态由 claim 自己判断。
+    -->
+    <select id="countClaimableCandidates" resultType="int">
+        SELECT COUNT(1)
+        FROM bpm_ru_task_candidate c
+        WHERE c.biz_task_id = #{taskId}
+        AND <include refid="claimableCandidateCondition"/>
+    </select>
+
+</mapper>

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.tflow</groupId>
+        <artifactId>tflow-security-resource-server</artifactId>
+        <version>${revision}</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>tflow-security-resource-server-core</artifactId>
+
+    <!--
+        资源服务器的公共实现：过滤器链装配、Token 解析/刷新、菜单与权限校验、
+        商户黑名单、数据权限、方法级鉴权等。
+
+        本模块不含任何「内部 / 外部」取向的判断，差异通过三个接口注入：
+          - ResourceServerClients                 用哪一套 Feign 客户端
+          - OAuth2ServerEndpoints                 授权服务器地址怎么拼
+          - TenantAwareAuthorizationRequestResolver  tenant_code 从哪来
+        具体取值由 tflow-security-resource-server / -external-resource-server 提供。
+    -->
+
+    <dependencies>
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-common</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-web-core</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-sys-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-auth-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.nimbusds</groupId>
+            <artifactId>nimbus-jose-jwt</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-open-feign</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-nacos</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>

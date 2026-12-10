@@ -1,0 +1,18 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="ExternalAppServer" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+    <option name="ACTIVE_PROFILES" value="local" />
+    <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UnknownPolicyInFreeMode" />
+    <module name="tflow-external-app-server" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.tflow.example.externalapp.server.ExternalAppServer" />
+    <option name="VM_PARAMETERS" value="-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=8899 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=8899 -Duser.timezone=UTC" />
+    <extension name="coverage">
+      <pattern>
+        <option name="PATTERN" value="com.tflow.example.externalapp.server.*" />
+        <option name="ENABLED" value="true" />
+      </pattern>
+    </extension>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

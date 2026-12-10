@@ -1,0 +1,9 @@
+management:
+  endpoints:
+    web:
+      base-path: /api/${spring.application.name}/actuator
+      exposure:
+        include: health,info,prometheus
+
+
+

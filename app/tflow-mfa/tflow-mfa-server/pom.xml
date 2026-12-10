@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.tflow</groupId>
+        <artifactId>tflow-web-server</artifactId>
+        <version>${revision}</version>
+        <relativePath>../../../function/tflow-web/tflow-web-server/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>tflow-mfa-server</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-security-internal-resource-server</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-auth-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-message</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-cache</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-mfa-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tflow</groupId>
+            <artifactId>tflow-sys-client</artifactId>
+        </dependency>
+    </dependencies>
+</project>

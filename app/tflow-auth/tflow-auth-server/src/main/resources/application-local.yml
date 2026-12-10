@@ -1,0 +1,67 @@
+spring:
+  datasource:
+    primary:
+      jdbcUrl: jdbc:mysql://127.0.0.1:3306/auth_server?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&allowMultiQueries=true&preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      username: "root"
+      password: "root"
+    external:
+      jdbcUrl: jdbc:mysql://127.0.0.1:3306/sys_server?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&allowMultiQueries=true&preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      username: "root"
+      password: "root"
+  # redis连接
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: ""
+      database: 0
+
+oauth2:
+  tenant:
+    code: admin
+  client:
+    domain: "*.local.myservice.xin"
+    # TODO
+    secret: C%iJ9xSNUj6Nf1hD
+  server:
+    host: auth-server
+    uri: https://auth.local.myservice.xin
+  jwk:
+    # TODO openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048
+    kid: auth-key-1
+    algorithm: RS256
+    private-key: >-
+      -----BEGIN PRIVATE KEY-----
+      MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDbGoEK3Z6YQSln
+      Dcua/bgl2HdwogEYuZvlx1ej4wADcdgCOtfv5zutZoyXASHrKXl7iKZ615WRBxSo
+      WCT3Ao4jrHT9tr3rHeB+s0wD0KJ+bBN6Jr+kRoY5pkqL2aVnz9m2nNiQQDY+OxUk
+      0hxGm8CzvBT8xxg4iO2Oicjd6l4byGJtBLX5NEt22fzRetZjueHBSd/uM64dGPOm
+      IBeJCLbrM/Ih8DxwItIHKLzMnoyffMb/qRD8OxyDn14Wo9RKi2fDoJJZSKRwmX+n
+      qDybLdamLCmQpfZpOs3vpaPPtEl1QgZ5av3/VrE1XxxfX40EN2OxKvPyUAM9t6AB
+      aqj6zS8RAgMBAAECggEAFh3xS77+TOE7BC+Uz3LwHUXiHKkF0lCeJ449TwpRjId3
+      5hW5iXp+gCz7YRzYpyvbGvi60WikrOyZjbrEFHkaDwjQEHJbbnnoGPIRaMstM/TF
+      7I0vyC3kS7p5CO/x7e5BzFi91aXds99z7XEWMJx1Uc9ZEQEp9T8BN+O5toj7cfNS
+      +jjP7xjqxPI5jA3Wh7WBzc2BuPl9YXpZt+JYO3HvFu9yu1hs0YySSvyPJPiyS0Cp
+      8++jYXhFE8MT4AaS2zlJDdzCTN7G9Iw2mLi4YZ40Oejq9z6esWUDJ3TgnivpVDkB
+      t9EuM9xRodLVFpXVk4CQ7zaOslgwBQPVo5lBMWY97wKBgQD4OVV6yWFptszjRnV2
+      aLWp8ThULIEz2Rg89IMWat/lnpBSL3vULHpMOE/E7vW3yQc1hww8D1s4FGJwUViS
+      lKz5WWBcBquc6rQO7s281gTLhDidF1VjYIHO9OxawtahJU4T4cc6/jCPR6VjrAii
+      ZRBpVYTUgTqwf1pCxsyjiDpGJwKBgQDh96KIVTEEd3mlJqouo9mctAVCNrVslmYr
+      agpvWra8y4Zw12s13Mlc+vy4HIJz+yo8kOkrLT3ABPhVQwXC7XOd6O7EoDyQhGZf
+      hhcTRSDEsx4Z0+aus62UGXeiDSyeYZ/cgM/46GbBveDFKga18SpAFEXKRf+ofQLY
+      jxPcmM8cBwKBgGHCmuLP+ziaURlVv59R3/I9WZT1LjGQV9Zx6kri7qlNiMOFhfxr
+      RANOzkPeZRHr75XqSSxCVAfDJ33a28pnGbTeuW+lBOO5IA8diBPOKndI7M8ZyHxq
+      HtW2anvYbpVqztRPwJqAT/muGvolYAUtTohdsQHMn6OxlIfmKeRiG6lTAoGABgtS
+      rKTit8TeWx2Kpc66LmfeUCQYfDwVpYmjl9DsXGZxRSlt87XhKPyJr/8LOkD4o0AZ
+      DI+cPDulzNoLGGizlAC8CkRi+lagSmPS0DAkLT7BSl2RqRCjTvfTbGE/1Ui1Nve3
+      GGhW/02t6ngyT8GQqMAiEcQHj6EwZ0yEcn0f5RcCgYEA7jm9SzeNvyb7d8flfezW
+      VWF0VaQCwmokF9dLNnPB3sltHPmWfOekJQmOFLAHgPBDfsFCNIa9A5fSISLFTbuf
+      6eGgEJWdbM3S/jBEk/eSki7M1FVwDeN80mSiliRgtISde62uIRl6lLhYhqNcPAo7
+      tpJXqAyUnQljm1yDW7U+W8Y=
+      -----END PRIVATE KEY-----
+
+logging:
+  level:
+    org.springframework.security: TRACE

@@ -1,0 +1,1 @@
+org.springframework.boot.SpringApplicationRunListener=com.tflow.function.mybatisplus.listener.MapperDataPermListener
