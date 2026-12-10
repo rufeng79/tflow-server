@@ -133,6 +133,11 @@ mvn -pl app/tflow-bpm/tflow-bpm-server -am test
 - gitee : https://gitee.com/rufeng79/tflow-ui
 - github : https://github.com/rufeng79/tflow-ui
 
+## 视频介绍
+
+- bilibili : https://www.bilibili.com/video/BV1zKCLziErZ
+- douyin : https://www.douyin.com/user/self?modal_id=7717544697010474281
+
 ## 许可说明
 
 本项目采用双许可模式：
