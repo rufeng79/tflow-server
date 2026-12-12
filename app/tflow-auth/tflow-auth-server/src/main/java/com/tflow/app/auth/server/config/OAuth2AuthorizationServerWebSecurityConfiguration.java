@@ -5,6 +5,7 @@ import com.tflow.app.auth.server.security.filter.TenantCodeAwareFilter;
 import com.tflow.app.auth.server.security.filter.TenantCodeSessionFilter;
 import com.tflow.app.auth.server.security.filter.FeignTenantCodeAwareFilter;
 import com.tflow.app.auth.server.security.handler.AjaxAuthenticationFailureHandler;
+import com.tflow.app.auth.server.security.handler.ClientTypeAwareLoginUrlAuthenticationEntryPoint;
 import com.tflow.app.auth.server.security.handler.LoginAuthenticationSuccessHandler;
 import com.tflow.app.auth.server.security.handler.OAuth2AuthenticationSuccessHandler;
 import com.tflow.app.auth.server.security.jackson.TFlowJacksonModule;
@@ -35,7 +36,6 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -119,7 +119,7 @@ public class OAuth2AuthorizationServerWebSecurityConfiguration {
         });
 
         http.exceptionHandling((exceptions) -> exceptions
-                .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/auth-server/user/login"))
+                .authenticationEntryPoint(new ClientTypeAwareLoginUrlAuthenticationEntryPoint())
                 .accessDeniedHandler(new MfaAccessDeniedHandler()))
         ;
 

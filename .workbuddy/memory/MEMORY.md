@@ -7,3 +7,4 @@
 
 ## 跨服务请求头契约
 - 网关解析 User-Agent 后写入 `X-Client-Type`：`mobile`（移动端）/ `web`（Web 端及无 UA），常量见 `com.tflow.function.common.constant.ClientTypeConstants`。
+- auth-server 授权链未登录时按该头选登录页：`mobile` → `/login`，其余 → `/auth-server/user/login`。
