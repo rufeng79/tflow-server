@@ -21,8 +21,8 @@ import java.io.IOException;
  */
 public class ClientTypeAwareLoginUrlAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
-    private static final String MOBILE_LOGIN_URL = "/login";
-    private static final String DEFAULT_LOGIN_URL = "/auth-server/user/login";
+    public static final String MOBILE_LOGIN_URL = "/auth-server/h5/user/login";
+    public static final String DEFAULT_LOGIN_URL = "/auth-server/user/login";
 
     private final AuthenticationEntryPoint mobileEntryPoint = new LoginUrlAuthenticationEntryPoint(MOBILE_LOGIN_URL);
     private final AuthenticationEntryPoint defaultEntryPoint = new LoginUrlAuthenticationEntryPoint(DEFAULT_LOGIN_URL);

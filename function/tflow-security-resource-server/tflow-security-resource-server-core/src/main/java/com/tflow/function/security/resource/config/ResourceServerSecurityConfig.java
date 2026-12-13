@@ -5,7 +5,8 @@ import com.tflow.function.security.resource.authorize.factory.ApiAuthorizationMa
 import com.tflow.function.security.resource.client.ResourceServerClients;
 import com.tflow.function.security.resource.converter.JwtAuthenticationAuthUserConverter;
 import com.tflow.function.security.resource.converter.ServiceAuthenticationConverter;
-import com.tflow.function.security.resource.customizer.HttpSecurityCustomizer;
+import com.tflow.function.security.resource.customizer.InternalSecurityCustomizer;
+import com.tflow.function.security.resource.customizer.ResourceServerSecurityCustomizer;
 import com.tflow.function.security.resource.filter.AuthorizationHeaderTokenToAttributeFilter;
 import com.tflow.function.security.resource.filter.CookieTokenToAttributeFilter;
 import com.tflow.function.security.resource.filter.CurrentUserFilter;
@@ -128,7 +129,7 @@ public class ResourceServerSecurityConfig {
                                             RestClient restClient,
                                             ResourceServerClients clients,
                                             ObjectProvider<TenantBlacklist> tenantBlacklistProvider,
-                                            List<HttpSecurityCustomizer> customizers,
+                                            List<ResourceServerSecurityCustomizer> customizers,
                                             JwtDecoderFactory<ClientRegistration> jwtDecoderFactory,
                                             OAuth2ServerEndpoints endpoints,
                                             TenantAwareAuthorizationRequestResolver authorizationRequestResolver
@@ -234,7 +235,9 @@ public class ResourceServerSecurityConfig {
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE + 10)
     SecurityFilterChain internalSecurityFilterChain(HttpSecurity http,
-                                                    @Qualifier("internalAuthenticationManager") AuthenticationManager internalAuthenticationManager) throws Exception {
+                                                    @Qualifier("internalAuthenticationManager") AuthenticationManager internalAuthenticationManager,
+                                                    List<InternalSecurityCustomizer> internalSecurityCustomizers
+    ) throws Exception {
         http.securityMatcher("/internal/**");
         http.csrf(AbstractHttpConfigurer::disable);
         http.authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated());
@@ -248,6 +251,9 @@ public class ResourceServerSecurityConfig {
         // 经 Feign 查 username 填回 SecurityContextHolder 的 AuthUser。
         http.addFilterBefore(new InternalAuthenticationFilter(internalAuthenticationManager),
                 BearerTokenAuthenticationFilter.class);
+
+        internalSecurityCustomizers.forEach(item -> item.customize(http));
+
         return http.build();
     }
 

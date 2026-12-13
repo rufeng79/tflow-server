@@ -4,6 +4,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 
 // 公共包
 @FunctionalInterface
-public interface HttpSecurityCustomizer {
+public interface ResourceServerSecurityCustomizer {
     void customize(HttpSecurity http);
 }
