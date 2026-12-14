@@ -51,6 +51,10 @@
         JOIN bpm_ru_task_candidate c ON c.biz_task_id = t.id
         WHERE t.task_status = 0
         AND <include refid="claimableCandidateCondition"/>
+        <if test="instanceIds != null">
+            AND t.flow_proc_inst_id IN
+            <foreach collection="instanceIds" item="instanceId" open="(" separator="," close=")">#{instanceId}</foreach>
+        </if>
         ORDER BY t.create_time DESC
     </select>
 

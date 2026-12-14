@@ -1,9 +1,13 @@
 package com.tflow.app.auth.server.security.mfa;
 
+import com.tflow.app.auth.server.security.handler.ClientTypeAwareLoginUrlAuthenticationEntryPoint;
+import com.tflow.function.common.constant.ClientTypeConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 
@@ -37,6 +41,8 @@ public class MfaAccessDeniedHandler implements AccessDeniedHandler {
         // 浏览器 GET /user/login → formLogin → LoginAuthenticationSuccessHandler
         // （session 已存 SavedRequest = 当前 /api/auth-server/oauth2/authorize URL）
         requestCache.saveRequest(request, response);
-        response.sendRedirect("/user/login");
+
+        String clientType = request.getHeader(ClientTypeConstants.HEADER_NAME);
+        response.sendRedirect(ClientTypeConstants.MOBILE.equalsIgnoreCase(clientType) ? ClientTypeAwareLoginUrlAuthenticationEntryPoint.MOBILE_LOGIN_URL : ClientTypeAwareLoginUrlAuthenticationEntryPoint.DEFAULT_LOGIN_URL);
     }
 }

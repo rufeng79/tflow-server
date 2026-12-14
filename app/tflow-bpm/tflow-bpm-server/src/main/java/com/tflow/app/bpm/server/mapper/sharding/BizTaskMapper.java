@@ -31,7 +31,8 @@ public interface BizTaskMapper extends BaseMapper<BizTask> {
                                         @Param("username") String username,
                                         @Param("roleCodes") Collection<String> roleCodes,
                                         @Param("positionCodes") Collection<String> positionCodes,
-                                        @Param("positionLevels") Collection<String> positionLevels);
+                                        @Param("positionLevels") Collection<String> positionLevels,
+                                        @Param("instanceIds") Collection<String> instanceIds);
 
     /**
      * 认领前置校验：当前用户在这个任务的候选池里有没有命中。

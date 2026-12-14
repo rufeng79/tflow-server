@@ -1,6 +1,8 @@
 package com.tflow.app.sys.server.controller.internal;
 
 import com.tflow.app.sys.api.feign.TenantFeignClient;
+import com.tflow.app.sys.server.entity.SysmTenant;
+import com.tflow.app.sys.server.service.SysmTenantService;
 import com.tflow.app.sys.server.support.SysmTenantStatusCache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
@@ -21,9 +23,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class SysTenantInternalController implements TenantFeignClient {
 
     private final SysmTenantStatusCache tenantStatusCache;
+    private final SysmTenantService tenantService;
 
     @Override
     public boolean isBlocked(Long tenantId) {
         return tenantStatusCache.isBlocked(tenantId);
+    }
+
+    @Override
+    public String getTenantCode(Long tenantId) {
+        if (tenantId == null) {
+            return null;
+        }
+        SysmTenant tenant = tenantService.getById(tenantId);
+        return tenant == null ? null : tenant.getTenantCode();
     }
 }

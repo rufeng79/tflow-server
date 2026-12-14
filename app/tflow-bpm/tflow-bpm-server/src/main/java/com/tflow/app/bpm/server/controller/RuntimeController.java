@@ -119,14 +119,19 @@ public class RuntimeController {
 
     /**
      * §13.4 列出我的待办任务
+     *
+     * <p>{@code category} 精确匹配流程分类；{@code keyword} 同时模糊匹配流程名称和
+     * 发起人姓名（二者取并集）。两个条件都可选，同时传时按 AND 组合。
      */
     @GetMapping("/tasks")
     @PreAuthorize("hasAuthority('bpm:api:tasks')")
     public Result<PageResponse<TaskItem>> listTasks(
             @RequestParam String type,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(runtimeService.listTasks(type, page, size));
+        return Result.ok(runtimeService.listTasks(type, category, keyword, page, size));
     }
 
     /**

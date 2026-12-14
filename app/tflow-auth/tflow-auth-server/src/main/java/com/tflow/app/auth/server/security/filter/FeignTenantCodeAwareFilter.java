@@ -38,7 +38,7 @@ public class FeignTenantCodeAwareFilter extends OncePerRequestFilter {
         try {
             filterChain.doFilter(request, response);
         } finally {
-            TenantContextHolder.clear();
+            FeignTenantContextHolder.clear();
         }
     }
 }

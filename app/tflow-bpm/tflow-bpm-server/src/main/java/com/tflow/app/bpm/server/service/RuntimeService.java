@@ -67,11 +67,14 @@ public interface RuntimeService {
     ProcessInstance startProcess(StartProcessParams params);
 
     /**
-     * §13.4 列出我的待办任务（分页）
+     * §13.4 列出我的任务（分页）
      *
-     * @param type todo | started | unassigned
+     * @param type     todo | started | unassigned
+     * @param category 流程分类（精确匹配，可选）
+     * @param keyword  流程名称或发起人姓名（模糊匹配二者取并集，可选）
      */
-    PageResponse<TaskItem> listTasks(String type, long page, long size);
+    PageResponse<TaskItem> listTasks(String type, String category, String keyword,
+                                     long page, long size);
 
     /**
      * §13.5 查询任务详情（含 variables / formSchema / nodeHistories）

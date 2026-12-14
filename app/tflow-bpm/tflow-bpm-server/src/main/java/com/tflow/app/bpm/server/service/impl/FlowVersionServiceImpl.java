@@ -17,6 +17,7 @@ import com.tflow.app.bpm.server.mapper.normal.SysFormMapper;
 import com.tflow.app.bpm.server.service.FlowVersionService;
 import com.tflow.app.bpm.server.support.BpmnNodeConfigWriter;
 import com.tflow.app.bpm.server.support.BpmnSecurityValidator;
+import com.tflow.function.common.context.TenantContextHolder;
 import com.tflow.web.exception.BizException;
 import lombok.RequiredArgsConstructor;
 import org.flowable.engine.RepositoryService;
@@ -194,6 +195,7 @@ public class FlowVersionServiceImpl
         // 部署到 Flowable 引擎
         Deployment deployment = repositoryService.createDeployment()
                 .addString("flow.bpmn20.xml", version.getBpmnXml())
+                .tenantId(TenantContextHolder.getTenantCode())
                 .deploy();
 
         // 回填 processDefId，供运行时 / 挂起 / 激活 通过 id 精确查找

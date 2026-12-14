@@ -1,8 +1,17 @@
 package com.tflow.app.bpm.server.service.impl;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.tflow.app.bpm.server.dto.InstanceListQuery;
+import com.tflow.app.bpm.server.entity.FlowDefinition;
+import com.tflow.app.bpm.server.entity.SysFlowInstance;
+import com.tflow.app.bpm.server.mapper.normal.FlowDefinitionMapper;
+import com.tflow.app.bpm.server.service.impl.RuntimeServiceImpl.TaskListFilter;
 import com.tflow.app.bpm.server.support.archive.ArchiveTimes;
 import com.tflow.web.exception.BizException;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -10,11 +19,18 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 流程查询的状态规则：必选、多选、进行中与其它互斥、按状态选表、结束时间窗口。
@@ -23,6 +39,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 不需要把整个 Service 的依赖都 mock 出来。
  */
 class RuntimeQueryRulesTest {
+
+    @BeforeAll
+    static void initLambdaCache() {
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, FlowDefinition.class);
+        TableInfoHelper.initTableInfo(assistant, SysFlowInstance.class);
+    }
 
     // ==================== 状态：必选 / 多选 / 互斥 ====================
 
@@ -126,5 +149,96 @@ class RuntimeQueryRulesTest {
         LocalDateTime now = LocalDate.now().atStartOfDay();
         assertThrows(BizException.class, () -> RuntimeServiceImpl.validateEndTimeWindow(
                 ArchiveTimes.toDate(now), ArchiveTimes.toDate(now.minusDays(1))));
+    }
+
+    // ==================== 任务列表筛选 ====================
+
+    @Test
+    @DisplayName("任务列表筛选条件都为空时不加过滤")
+    void taskListFilterIsNullWhenBlank() {
+        assertNull(RuntimeServiceImpl.resolveTaskListFilter(null, null, null));
+        assertNull(RuntimeServiceImpl.resolveTaskListFilter(null, " ", "  "));
+    }
+
+    @Test
+    @DisplayName("只传 keyword 时保留去空格后的值，category 不限")
+    void taskListFilterWithOnlyKeyword() {
+        FlowDefinitionMapper mapper = mock(FlowDefinitionMapper.class);
+        when(mapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+
+        TaskListFilter filter = RuntimeServiceImpl.resolveTaskListFilter(mapper, null, "  张三  ");
+
+        assertNotNull(filter);
+        assertNull(filter.categoryDefinitionIds());
+        assertEquals("张三", filter.keyword());
+        assertFalse(filter.excludesAllDefinitions());
+    }
+
+    @Test
+    @DisplayName("category 精确解析、keyword 流程名解析为各自独立的 definition id 集合")
+    void taskListFilterResolvesDefinitionIds() {
+        FlowDefinitionMapper mapper = mock(FlowDefinitionMapper.class);
+        FlowDefinition first = new FlowDefinition();
+        first.setId(1L);
+        FlowDefinition second = new FlowDefinition();
+        second.setId(2L);
+        FlowDefinition withoutId = new FlowDefinition();
+        // 两次查询：category 命中的定义、keyword 流程名命中的定义
+        when(mapper.selectList(any(LambdaQueryWrapper.class)))
+                .thenReturn(List.of(first, second, withoutId), List.of(second));
+
+        TaskListFilter filter = RuntimeServiceImpl.resolveTaskListFilter(mapper, " leave ", " 请假 ");
+
+        assertNotNull(filter);
+        assertEquals(Set.of(1L, 2L), filter.categoryDefinitionIds());
+        assertEquals("请假", filter.keyword());
+        assertEquals(Set.of(2L), filter.keywordDefinitionIds());
+        assertFalse(filter.excludesAllDefinitions());
+    }
+
+    @Test
+    @DisplayName("category 没匹配到任何流程时短路为空页（keyword 的流程名命中不影响 category 硬条件）")
+    void taskListFilterDetectsNoMatchingCategory() {
+        FlowDefinitionMapper mapper = mock(FlowDefinitionMapper.class);
+        // 第一次 category 查询空，第二次 keyword 流程名查询命中一条
+        FlowDefinition nameHit = new FlowDefinition();
+        nameHit.setId(9L);
+        when(mapper.selectList(any(LambdaQueryWrapper.class)))
+                .thenReturn(List.of(), List.of(nameHit));
+
+        TaskListFilter filter = RuntimeServiceImpl.resolveTaskListFilter(mapper, "unknown", "请假");
+
+        assertNotNull(filter);
+        assertTrue(filter.excludesAllDefinitions());
+        assertEquals(Set.of(9L), filter.keywordDefinitionIds());
+    }
+
+    @Test
+    @DisplayName("keyword 的流程名与发起人按 OR 组合，且被括号包住不与 category 的 AND 混在一起")
+    void taskFilterGroupsKeywordOrSeparatelyFromCategoryAnd() {
+        TaskListFilter filter = new TaskListFilter(Set.of(1L, 2L), "请假", Set.of(3L));
+        LambdaQueryWrapper<SysFlowInstance> w = new LambdaQueryWrapper<>();
+
+        RuntimeServiceImpl.applyTaskFilter(w, filter);
+
+        String sql = w.getSqlSegment();
+        // category 的 IN 在括号外，keyword 的 IN + LIKE 在同一个括号里用 OR 相连
+        assertTrue(sql.matches("(?s).*flow_definition_id\\s+IN\\s*\\(.*\\).*AND\\s*\\(.*flow_definition_id\\s+IN.*OR.*start_by_name\\s+LIKE.*\\).*"),
+                sql);
+    }
+
+    @Test
+    @DisplayName("keyword 流程名没命中时只有发起人姓名一支，不留前导 OR")
+    void taskFilterKeywordWithoutNameMatchKeepsOnlyStarterLike() {
+        TaskListFilter filter = new TaskListFilter(null, "张三", Set.of());
+        LambdaQueryWrapper<SysFlowInstance> w = new LambdaQueryWrapper<>();
+
+        RuntimeServiceImpl.applyTaskFilter(w, filter);
+
+        String sql = w.getSqlSegment();
+        assertTrue(sql.contains("start_by_name"), sql);
+        assertTrue(sql.contains("LIKE"), sql);
+        assertFalse(sql.contains("OR"), sql);
+        assertFalse(sql.trim().startsWith("AND"), sql);
     }
 }

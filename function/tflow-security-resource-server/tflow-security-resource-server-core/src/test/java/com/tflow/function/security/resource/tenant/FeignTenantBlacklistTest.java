@@ -18,7 +18,7 @@ class FeignTenantBlacklistTest {
     @Test
     @DisplayName("sys-server 说被停用就拦住")
     void blockedWhenSysServerSaysSo() {
-        TenantBlacklist blacklist = new FeignTenantBlacklist((TenantFeignClient) tenantId -> true);
+        TenantBlacklist blacklist = new FeignTenantBlacklist(client(tenantId -> true));
 
         assertTrue(blacklist.isBlocked(9L));
     }
@@ -26,9 +26,9 @@ class FeignTenantBlacklistTest {
     @Test
     @DisplayName("sys-server 挂了按放行处理 —— 不能让它抖动放大成全平台 403")
     void failsOpenWhenSysServerUnavailable() {
-        TenantBlacklist blacklist = new FeignTenantBlacklist((TenantFeignClient) tenantId -> {
+        TenantBlacklist blacklist = new FeignTenantBlacklist(client(tenantId -> {
             throw new IllegalStateException("connection refused");
-        });
+        }));
 
         assertFalse(blacklist.isBlocked(9L));
     }
@@ -37,12 +37,27 @@ class FeignTenantBlacklistTest {
     @DisplayName("没有租户上下文就不发请求")
     void skipsNullTenant() {
         AtomicInteger calls = new AtomicInteger();
-        TenantBlacklist blacklist = new FeignTenantBlacklist((TenantFeignClient) tenantId -> {
+        TenantBlacklist blacklist = new FeignTenantBlacklist(client(tenantId -> {
             calls.incrementAndGet();
             return true;
-        });
+        }));
 
         assertFalse(blacklist.isBlocked(null));
         assertEquals(0, calls.get(), "tenantId 为 null 时不该调 sys-server");
+    }
+
+    /** 用一个匿名实现把 isBlocked 的行为注入进来；getTenantCode 与本测试无关。 */
+    private static TenantFeignClient client(java.util.function.Function<Long, Boolean> isBlocked) {
+        return new TenantFeignClient() {
+            @Override
+            public boolean isBlocked(Long tenantId) {
+                return isBlocked.apply(tenantId);
+            }
+
+            @Override
+            public String getTenantCode(Long tenantId) {
+                return null;
+            }
+        };
     }
 }

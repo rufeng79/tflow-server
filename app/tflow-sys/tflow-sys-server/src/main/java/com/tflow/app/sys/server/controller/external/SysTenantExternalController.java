@@ -1,8 +1,11 @@
 package com.tflow.app.sys.server.controller.external;
 
 import com.tflow.app.sys.api.feign.external.ExternalTenantFeignClient;
+import com.tflow.app.sys.server.entity.SysmTenant;
+import com.tflow.app.sys.server.service.SysmTenantService;
 import com.tflow.app.sys.server.support.SysmTenantStatusCache;
 import lombok.RequiredArgsConstructor;
+import org.apache.hc.core5.http.MethodNotSupportedException;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,9 +23,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class SysTenantExternalController implements ExternalTenantFeignClient {
 
     private final SysmTenantStatusCache tenantStatusCache;
+    private final SysmTenantService tenantService;
 
     @Override
     public boolean isBlocked(Long tenantId) {
         return tenantStatusCache.isBlocked(tenantId);
+    }
+
+    @Override
+    public String getTenantCode(Long tenantId) {
+        throw new RuntimeException("not support");
     }
 }
