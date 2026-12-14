@@ -67,6 +67,7 @@ import com.tflow.app.bpm.server.support.CandidateCodes;
 import com.tflow.app.bpm.server.support.SameAssigneeHandler;
 import com.tflow.app.bpm.server.support.VariablePrefixes;
 import com.tflow.app.bpm.server.support.archive.ArchiveTimes;
+import com.tflow.function.common.context.TenantContextHolder;
 import com.tflow.function.common.security.RoleScope;
 import com.tflow.function.common.security.UserUtils;
 import com.tflow.function.common.security.entity.AuthUser;
@@ -658,33 +659,153 @@ public class RuntimeServiceImpl
     // ==================== §13.4 listTasks ====================
 
     @Override
-    public PageResponse<TaskItem> listTasks(String type, long page, long size) {
+    public PageResponse<TaskItem> listTasks(String type, String category, String keyword,
+                                            long page, long size) {
         if (type == null || type.isEmpty()) {
             throw new BizException("runtime.tasks.type.invalid");
         }
         String username = UserUtils.currentUsername();
+        TaskListFilter filter = resolveTaskListFilter(baseMapper, category, keyword);
 
         switch (type) {
             case "todo":
-                return listTodoTasks(username, page, size);
+                return listTodoTasks(username, page, size, filter);
             case "started":
-                return listStartedTasks(username, page, size);
+                return listStartedTasks(username, page, size, filter);
             case "unassigned":
-                return listUnassignedTasks(username, page, size);
+                return listUnassignedTasks(username, page, size, filter);
             default:
                 throw new BizException("runtime.tasks.type.invalid");
         }
     }
 
     /**
+     * 解析任务列表的筛选条件；category 与 keyword 都为空时返回 {@code null}，表示不加任何过滤。
+     *
+     * <p>category 精确匹配流程分类，走 {@code bpm_flow_definition.category}，命中定义 id 后按 AND 收窄。
+     * keyword 同时模糊匹配流程名称和发起人姓名，二者取并集：流程名不是实例表上的列，先到
+     * {@code bpm_flow_definition} 查一次拿到命中的 definition id；发起人姓名直接走实例表的快照列。
+     * 一次额外查询换掉逐行回查，也保证分页 total 正确。
+     */
+    static TaskListFilter resolveTaskListFilter(FlowDefinitionMapper mapper,
+                                                String category, String keyword) {
+        String categoryValue = trimToNull(category);
+        String keywordValue = trimToNull(keyword);
+        if (categoryValue == null && keywordValue == null) {
+            return null;
+        }
+
+        // category 精确、keyword 模糊，是两条独立的路径：category 的结果要按 AND 收窄，
+        // keyword 的流程名结果要跟发起人姓名按 OR 合并，不能混成一条 AND 查询。
+        Set<Long> categoryDefinitionIds = null;
+        if (categoryValue != null) {
+            categoryDefinitionIds = mapper.selectList(new LambdaQueryWrapper<FlowDefinition>()
+                            .select(FlowDefinition::getId)
+                            .eq(FlowDefinition::getCategory, categoryValue))
+                    .stream().map(FlowDefinition::getId)
+                    .filter(Objects::nonNull).collect(Collectors.toSet());
+        }
+        Set<Long> keywordDefinitionIds = null;
+        if (keywordValue != null) {
+            keywordDefinitionIds = mapper.selectList(new LambdaQueryWrapper<FlowDefinition>()
+                            .select(FlowDefinition::getId)
+                            .like(FlowDefinition::getName, keywordValue))
+                    .stream().map(FlowDefinition::getId)
+                    .filter(Objects::nonNull).collect(Collectors.toSet());
+        }
+        return new TaskListFilter(categoryDefinitionIds, keywordValue, keywordDefinitionIds);
+    }
+
+    /**
+     * 任务列表筛选条件。
+     *
+     * @param categoryDefinitionIds category 命中的定义 id；null 表示不限，空集表示分类没匹配到任何流程
+     * @param keyword               模糊关键词；null 表示不限
+     * @param keywordDefinitionIds  keyword 命中流程名的定义 id，与发起人姓名取 OR；空集表示流程名没命中
+     */
+    record TaskListFilter(Set<Long> categoryDefinitionIds, String keyword,
+                          Set<Long> keywordDefinitionIds) {
+        /**
+         * category 是硬条件：指定了却没匹配到任何流程，整个结果必然为空，可提前短路。
+         */
+        boolean excludesAllDefinitions() {
+            return categoryDefinitionIds != null && categoryDefinitionIds.isEmpty();
+        }
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    /**
+     * 把筛选条件落到实例查询上。
+     *
+     * <p>category 按 AND 收窄 definition id；keyword 的流程名与发起人姓名取 OR，
+     * 用嵌套 and(...) 保证 OR 只在这一组内生效，不会把 category 的 AND 条件也并进去。
+     */
+    static void applyTaskFilter(LambdaQueryWrapper<SysFlowInstance> w, TaskListFilter filter) {
+        if (filter == null) {
+            return;
+        }
+        if (filter.categoryDefinitionIds() != null) {
+            w.in(SysFlowInstance::getFlowDefinitionId, filter.categoryDefinitionIds());
+        }
+        if (filter.keyword() != null) {
+            Set<Long> nameIds = filter.keywordDefinitionIds();
+            w.and(kw -> {
+                // 流程名命中了定义才拼 IN 那支；否则 in(空集) 恒假还带个 OR 前缀。
+                // 没命中时只留发起人姓名这一支，等价于「流程名 OR 发起人」里的发起人部分。
+                if (nameIds != null && !nameIds.isEmpty()) {
+                    kw.in(SysFlowInstance::getFlowDefinitionId, nameIds).or();
+                }
+                kw.like(SysFlowInstance::getStartByName, filter.keyword());
+            });
+        }
+    }
+
+    /**
+     * 筛出符合条件的运行中实例 id —— todo / unassigned 是按任务查的，先用实例条件收窄任务。
+     */
+    private Set<String> matchingInstanceIds(TaskListFilter filter) {
+        if (filter == null) {
+            return Set.of();
+        }
+        LambdaQueryWrapper<SysFlowInstance> w = new LambdaQueryWrapper<>();
+        w.select(SysFlowInstance::getFlowableInstanceId)
+                .eq(SysFlowInstance::getStatus, SysFlowInstance.STATUS_RUNNING);
+        applyTaskFilter(w, filter);
+        return instanceMapper.selectList(w).stream()
+                .map(SysFlowInstance::getFlowableInstanceId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+    }
+
+    private static <T> PageResponse<T> emptyTaskPage(long page, long size) {
+        return new PageResponse<>(new ArrayList<>(), (int) page, (int) size, 0);
+    }
+
+    /**
      * 我的待办：走 bpm_ru_task（认领人是我、状态处理中）
      */
-    private PageResponse<TaskItem> listTodoTasks(String username, long page, long size) {
+    private PageResponse<TaskItem> listTodoTasks(String username, long page, long size, TaskListFilter filter) {
+        if (filter != null && filter.excludesAllDefinitions()) {
+            return emptyTaskPage(page, size);
+        }
         Page<BizTask> mpPage = new Page<>(page, size);
         LambdaQueryWrapper<BizTask> w = new LambdaQueryWrapper<>();
         w.eq(BizTask::getAssignee, username)
                 .eq(BizTask::getTaskStatus, BizTask.STATUS_PROCESSING)
                 .orderByDesc(BizTask::getCreateTime);
+        if (filter != null) {
+            Set<String> instanceIds = matchingInstanceIds(filter);
+            if (instanceIds.isEmpty()) {
+                return emptyTaskPage(page, size);
+            }
+            w.in(BizTask::getFlowProcInstId, instanceIds);
+        }
         Page<BizTask> result = bizTaskMapper.selectPage(mpPage, w);
 
         ListLookup lookup = preloadByInstanceIds(result.getRecords().stream()
@@ -704,12 +825,17 @@ public class RuntimeServiceImpl
      * {@code size}（前端表现为「一页只显示 6 条，但分页说 1-10 条」），
      * {@code total} 也还是实例总数而不是行数。
      */
-    private PageResponse<TaskItem> listStartedTasks(String username, long page, long size) {
+    private PageResponse<TaskItem> listStartedTasks(String username, long page, long size,
+                                                    TaskListFilter filter) {
+        if (filter != null && filter.excludesAllDefinitions()) {
+            return emptyTaskPage(page, size);
+        }
         Page<SysFlowInstance> mpPage = new Page<>(page, size);
         LambdaQueryWrapper<SysFlowInstance> w = new LambdaQueryWrapper<>();
         w.eq(SysFlowInstance::getStartBy, UserUtils.currentUserId())
-                .eq(SysFlowInstance::getStatus, SysFlowInstance.STATUS_RUNNING)
-                .orderByDesc(SysFlowInstance::getStartTime);
+                .eq(SysFlowInstance::getStatus, SysFlowInstance.STATUS_RUNNING);
+        applyTaskFilter(w, filter);
+        w.orderByDesc(SysFlowInstance::getStartTime);
         Page<SysFlowInstance> result = instanceMapper.selectPage(mpPage, w);
 
         List<SysFlowInstance> records = result.getRecords();
@@ -754,17 +880,25 @@ public class RuntimeServiceImpl
      * <p>候选标识来自登录时放进 JWT 的职务 / 角色 id 与职级值，不实时查人事表；
      * 展开规则见 {@link #candidateMatchCodes(AuthUser)}。
      */
-    private PageResponse<TaskItem> listUnassignedTasks(String username, long page, long size) {
+    private PageResponse<TaskItem> listUnassignedTasks(String username, long page, long size,
+                                                       TaskListFilter filter) {
         AuthUser me = UserUtils.currentUser();
         if (me == null) {
             return new PageResponse<>(new ArrayList<>(), (int) page, (int) size, 0);
         }
+        if (filter != null && filter.excludesAllDefinitions()) {
+            return emptyTaskPage(page, size);
+        }
 
         CandidateMatchCodes codes = candidateMatchCodes(me);
+        Set<String> instanceIds = filter == null ? null : matchingInstanceIds(filter);
+        if (filter != null && instanceIds.isEmpty()) {
+            return emptyTaskPage(page, size);
+        }
 
         Page<BizTask> mpPage = new Page<>(page, size);
         Page<BizTask> result = bizTaskMapper.selectUnassignedTasks(mpPage, username,
-                codes.roleCodes(), codes.positionCodes(), codes.positionLevels());
+                codes.roleCodes(), codes.positionCodes(), codes.positionLevels(), instanceIds);
 
         ListLookup lookup = preloadByInstanceIds(result.getRecords().stream()
                 .map(BizTask::getFlowProcInstId).toList());
@@ -907,6 +1041,7 @@ public class RuntimeServiceImpl
         return tasks.stream()
                 .map(BizTask::getTaskName)
                 .filter(Objects::nonNull)
+                .distinct()
                 .collect(Collectors.joining(","));
     }
 
@@ -917,6 +1052,7 @@ public class RuntimeServiceImpl
         return tasks.stream()
                 .map(BizTask::getTaskDefKey)
                 .filter(Objects::nonNull)
+                .distinct()
                 .collect(Collectors.joining(","));
     }
 
@@ -927,6 +1063,7 @@ public class RuntimeServiceImpl
         return tasks.stream()
                 .map(BizTask::getAssignee)
                 .filter(assignee -> assignee != null && !assignee.isBlank())
+                .distinct()
                 .collect(Collectors.joining(","));
     }
 
