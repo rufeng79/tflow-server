@@ -28,10 +28,10 @@ public class MyInMemoryClientRegistrationRepository implements ClientRegistratio
             return clientRegistration;
         }
 
-        String[] split = clientDomain.split("\\.",2);
+        String[] split = clientDomain.split("\\.", 2);
 
-        String redirectUri = "https://" + TenantContextHolder.getTenantCode() + "."
-                    + split[split.length - 1] + "/api/" + appName + "/login/oauth2/code/" + appName;
+        String redirectUri = "https://" + TenantContextHolder.getTenantCodeDirectly() + "."
+                + split[split.length - 1] + "/api/" + appName + "/login/oauth2/code/" + appName;
 
         return ClientRegistration.withClientRegistration(clientRegistration)
                 .redirectUri(redirectUri)

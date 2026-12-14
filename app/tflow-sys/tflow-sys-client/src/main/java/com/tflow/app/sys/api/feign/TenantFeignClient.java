@@ -34,4 +34,17 @@ public interface TenantFeignClient {
      */
     @GetMapping("/{tenantId}/blocked")
     boolean isBlocked(@PathVariable("tenantId") Long tenantId);
+
+    /**
+     * 按商户 id 取租户编码（{@code sys_tenant.tenant_code}）。
+     *
+     * <p>给各服务的 {@code TenantContextHolder#getTenantCode()} 懒加载用：请求只带了
+     * tenant id（令牌 / X-Tenant-ID）而没带 tenant code 时回查一次。租户编码是稳定档案，
+     * 调用方拿到后会缓存在线程上下文里，同一请求不重复查；这里不额外加缓存。
+     *
+     * @param tenantId 商户 id
+     * @return 租户编码；商户不存在返回 {@code null}
+     */
+    @GetMapping("/{tenantId}/code")
+    String getTenantCode(@PathVariable("tenantId") Long tenantId);
 }
