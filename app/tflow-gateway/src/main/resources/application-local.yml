@@ -18,6 +18,12 @@ spring:
                 - Path=/api/sys-server/**,/external/sys-server/**
               filters:
                 - name: DomainTenant
+            - id: internal-app-server
+              uri: lb://internal-app-server
+              predicates:
+                - Path=/api/internal-app-server/**,/external/internal-app-server/**
+              filters:
+                - name: DomainTenant
             - id: bpm-server
               uri: lb://bpm-server
               predicates:

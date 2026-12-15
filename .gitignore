@@ -53,3 +53,5 @@ build/
 !.env.example
 
 data/
+
+**/.flattened-pom.xml

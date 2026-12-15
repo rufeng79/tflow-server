@@ -7,14 +7,14 @@ spring:
 
 oauth2:
   tenant:
-    code: preview
+    code: h5
   client:
     domain: test.yourservice.xin
-    secret: 5OwZO5BdP1Ee8kxM
+    secret: 84Imo3WH6aw8bxCO
   server:
     domain:
-      api: api.dev.myservice.xin
-      login: auth.dev.myservice.xin
+      api: api.local.myservice.xin
+      login: auth.local.myservice.xin
 
 
 logging:

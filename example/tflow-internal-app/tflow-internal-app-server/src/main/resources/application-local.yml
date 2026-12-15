@@ -14,7 +14,7 @@ oauth2:
   server:
     host: auth-server
     # 完整 URI（带 scheme），issuer / authorize token URI / redirect URI 拼接用
-    uri: https://dev.auth.myservice.xin
+    uri: https://auth.local.myservice.xin
 
 
 logging:

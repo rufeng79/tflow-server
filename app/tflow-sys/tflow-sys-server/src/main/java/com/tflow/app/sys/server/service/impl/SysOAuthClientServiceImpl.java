@@ -220,7 +220,7 @@ public class SysOAuthClientServiceImpl extends ServiceImpl<SysOAuthClientMapper,
             throw new BizException("validation.client.notfound");
         }
         if (request.getClientSecret() != null) {
-            client.setClientSecret(request.getClientSecret());
+            client.setClientSecret("{noop}" + request.getClientSecret());
         }
         if (request.getScope() != null) {
             client.setScope(request.getScope());
