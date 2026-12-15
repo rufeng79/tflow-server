@@ -21,5 +21,10 @@
             <groupId>com.tflow</groupId>
             <artifactId>tflow-security-external-resource-server</artifactId>
         </dependency>
+
+<!--        <dependency>-->
+<!--            <groupId>com.tflow</groupId>-->
+<!--            <artifactId>tflow-security-internal-resource-server</artifactId>-->
+<!--        </dependency>-->
     </dependencies>
 </project>

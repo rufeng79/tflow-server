@@ -15,22 +15,12 @@ import java.util.Optional;
 @Order(0) // 放在靠前执行，在认证、转发之前
 public class LoginDomainTenantFilter implements GatewayFilter {
 
-    private static final List<String> TARGET_PATHS = List.of(
-            "/api/sys-server/oauth2/authorization/spring",
-            "/api/internal-app-server/oauth2/authorization/spring"
-    );
     private static final String EXCHANGE_ATTR_TENANT = "tenant_id";
 
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
-        String path = request.getPath().value();
-
-        // 只匹配 /api/login
-        if (!TARGET_PATHS.contains(path)) {
-            return chain.filter(exchange);
-        }
 
         // 优先取 X-Forwarded-Host（nginx反向代理），兜底 Host
         String host = Optional.ofNullable(request.getHeaders().getFirst("X-Forwarded-Host"))

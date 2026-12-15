@@ -7,20 +7,24 @@ spring:
 
 oauth2:
   tenant:
-    code: # 商户编码
+    code: # TODO 商户编码，内部应用用 admin
   client:
-    domain: # 商户应用访问域名
-    secret: # 商户应用访问秘钥
+    domain: # TODO 商户应用访问域名，内部应用用 '*.local.myservice.xin'
+    secret: # TODO 商户应用访问秘钥
   server:
     domain:
       api: api.local.myservice.xin
       login: auth.local.myservice.xin
+      # TODO 内部应用将 domain 注释掉，将下面的注释打开
+#    host: auth-server
+#    uri: https://auth.local.myservice.xin
 
 
 logging:
   level:
     org.springframework.security: TRACE
 
+# TODO 内部应用将下面注释掉
 tflow:
   mybatis:
     interceptor:
